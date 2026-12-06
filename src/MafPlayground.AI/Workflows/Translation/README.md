@@ -209,7 +209,11 @@ The CLI binds `AI:Workflows:Translation`:
 | `MaxInputCharacters` | `10000` | Maximum source length. |
 | `MaxTranslationRetries` | `1` | Additional attempts after a failed review. |
 | `MinimumValidationConfidence` | `0.7` | Threshold below which a non-blocking confidence warning is added. |
-| `GuardProfile` | `Default` | Reusable PII and budget policy selected for this workflow. |
+
+The guard profile (PII and budget policy) is not a workflow option: like every
+entity it comes from `AI:Entities:translation-workflow:GuardProfile`, falling back
+to `AI:Defaults:GuardProfile`. Every way of running the workflow (entity execution,
+DevUI, the TUI and `workflow translate --watch`) uses that same resolved profile.
 
 Changing supported languages changes the factory's native topology. The CLI can
 request any subset; DevUI shows all configured branches and activates the

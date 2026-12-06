@@ -5,6 +5,8 @@ using MafPlayground.AI.Configuration;
 using MafPlayground.Providers.Google;
 using MafPlayground.Retrieval;
 using MafPlayground.Retrieval.Documents;
+using MafPlayground.AI.Runtime.Providers;
+using MafPlayground.Tests;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DataIngestion;
@@ -22,9 +24,9 @@ public sealed class GoogleGenAIProviderContractTests
         IConfiguration configuration = new ConfigurationBuilder().Build();
         ServiceCollection services = new();
         services.AddGoogleGenAIProvider(configuration);
-        services.AddAICore(GetSelection());
+        services.AddTestAIRuntime(GetSelection().ToString());
         using ServiceProvider serviceProvider = services.BuildServiceProvider();
-        IChatClient chatClient = serviceProvider.GetRequiredService<IChatClient>();
+        IChatClient chatClient = serviceProvider.GetRequiredService<IAIChatClientFactory>().Create("provider-contract");
         using CancellationTokenSource timeout = new(TimeSpan.FromMinutes(2));
 
         ChatResponse<ContractResponse> response = await chatClient

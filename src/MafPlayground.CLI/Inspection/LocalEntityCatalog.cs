@@ -1,16 +1,12 @@
 using MafPlayground.AI;
-using MafPlayground.AI.Agents.BasicAgent;
-using MafPlayground.AI.Agents.BasicRagAgent;
-using MafPlayground.AI.Agents.HelpAgent;
-using MafPlayground.AI.Guards;
-using MafPlayground.AI.Observability;
-using MafPlayground.AI.Guards.Content;
-using MafPlayground.AI.Workflows.Translation;
+using MafPlayground.AI.Abstractions;
+using MafPlayground.AI.Runtime.Registry;
+using MafPlayground.AI.Runtime.Workflows;
+using MafPlayground.CLI.Extensions;
 using Microsoft.Agents.AI;
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 namespace MafPlayground.CLI.Inspection;
 
@@ -26,50 +22,19 @@ internal sealed record LocalEntityDescriptor(
     string Description,
     Type InputType,
     object InputExample,
-    Func<IServiceProvider, AIAgent>? CreateAgent = null,
-    Func<IConfiguration, Workflow>? CreateWorkflowDiagram = null,
-    Func<IServiceProvider, string, Workflow>? CreateHostedWorkflow = null,
-    Func<IServiceProvider, object, CancellationToken, IAsyncEnumerable<WorkflowEvent>>? StreamWorkflow = null,
-    bool RequiresRetrieval = false);
+    bool RequiresRetrieval = false,
+    bool IsArchived = false);
 
+/// <summary>Local view of the runtime entity registry; metadata comes from the sample entity registrations.</summary>
 internal static class LocalEntityCatalog
 {
-    public static IReadOnlyList<LocalEntityDescriptor> All { get; } =
-    [
-        new(
-            "basic-agent",
-            LocalEntityKind.Agent,
-            "General conversational agent.",
-            typeof(BasicAgentRequest),
-            new BasicAgentRequest("What time is it for me?"),
-            CreateAgent: services => services.GetRequiredService<IBasicAgentSource>().Agent),
-        new(
-            "basic-rag-agent",
-            LocalEntityKind.Agent,
-            "A grounded help assistant that answers from an ingested document knowledge base with citations.",
-            typeof(string),
-            "How long does a password-reset link remain valid?",
-            CreateAgent: services => services.GetRequiredService<BasicRagAgent>().Agent, RequiresRetrieval: true),
-        new(
-            "repository-help-agent",
-            LocalEntityKind.Agent,
-            "A grounded assistant for understanding the MafPlayground repository and its CLI.",
-            typeof(string),
-            "How do I run the repository help agent from the CLI?",
-            CreateAgent: services => services.GetRequiredService<HelpAgent>().Agent, RequiresRetrieval: true),
-        new(
-            "translation-workflow",
-            LocalEntityKind.Workflow,
-            "Parallel validated translation.",
-            typeof(TranslationWorkflowRequest),
-            new TranslationWorkflowRequest("Hello, how are you?", ["es", "fr"]),
-            CreateWorkflowDiagram: CreateTranslationWorkflowDiagram,
-            CreateHostedWorkflow: (services, name) => services
-                .GetRequiredService<ITranslationWorkflowSource>()
-                .CreateWorkflowForDevUI(name),
-            StreamWorkflow: (services, input, token) => services.GetRequiredService<TranslationWorkflowRunner>()
-                .RunStreamingAsync((TranslationWorkflowRequest)input, includeInspectionEvents: true, token)),
-    ];
+    /// <summary>Entities whose knowledge search needs the PostgreSQL retrieval infrastructure this host wires.</summary>
+    private static readonly HashSet<string> RetrievalEntityIds =
+        new(["basic-rag-agent", "repository-help-agent"], StringComparer.OrdinalIgnoreCase);
+
+    public static AIEntityInspectionContext InspectionContext { get; } = new("local");
+
+    public static IReadOnlyList<LocalEntityDescriptor> All { get; } = Create();
 
     public static LocalEntityDescriptor? Find(
         LocalEntityKind kind,
@@ -78,43 +43,42 @@ internal static class LocalEntityCatalog
             entity.Kind == kind &&
             entity.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
 
-    private static Workflow CreateTranslationWorkflowDiagram(IConfiguration configuration)
+    /// <summary>Resolves the native agent of a registered entity from an execution scope.</summary>
+    public static AIAgent GetAgent(IServiceProvider scopedServices, string entityId) =>
+        Inspection(scopedServices).GetAgentSource(entityId, InspectionContext)?.Agent
+        ?? throw new InvalidOperationException($"Entity '{entityId}' does not provide a native agent.");
+
+    /// <summary>Resolves the native workflow source of a registered entity from an execution scope.</summary>
+    public static IMafWorkflowSource GetWorkflowSource(IServiceProvider scopedServices, string entityId) =>
+        Inspection(scopedServices).GetWorkflowSource(entityId, InspectionContext)
+        ?? throw new InvalidOperationException($"Entity '{entityId}' does not provide a native workflow.");
+
+    /// <summary>Builds the registered workflow graph without a model selection or model calls.</summary>
+    public static Workflow CreateWorkflowDiagram(IConfiguration configuration, string entityId)
     {
-        TranslationWorkflowOptions options = configuration
-            .GetSection("AI:Workflows:Translation")
-            .Get<TranslationWorkflowOptions>() ?? new TranslationWorkflowOptions();
-        IOptions<TranslationWorkflowOptions> workflowOptions = Options.Create(options);
-        AIGuardOptions guardOptions = configuration
-            .GetSection(AIGuardOptions.ConfigurationSectionName)
-            .Get<AIGuardOptions>() ?? new AIGuardOptions();
-        GuardProfileResolver profiles = new(Options.Create(guardOptions));
-        GuardExecutionContextAccessor contextAccessor = new();
-        WorkflowGuardCoordinator guards = new(
-            profiles,
-            contextAccessor,
-            new ContentGuard(new RegexPiiContentInspector()));
-        TranslationService service = new(
-            new DiagramOnlyTranslationModel(),
-            workflowOptions,
-            guards);
-        TranslationWorkflowFactory factory = new(
-            service,
-            workflowOptions,
-            Options.Create(new AgentTelemetryOptions()),
-            guards);
-        return factory.Create();
+        ServiceCollection services = new();
+        services.AddLocalRuntime(configuration);
+        using ServiceProvider provider = services.BuildServiceProvider();
+        using IServiceScope scope = provider.CreateScope();
+        return GetWorkflowSource(scope.ServiceProvider, entityId).CreateWorkflow();
     }
 
-    private sealed class DiagramOnlyTranslationModel : ITranslationModel
-    {
-        public Task<string> TranslateAsync(
-            TranslationDraftRequest request,
-            CancellationToken cancellationToken) =>
-            throw new NotSupportedException("Diagram inspection does not execute workflows.");
+    private static IAIEntityInspection Inspection(IServiceProvider scopedServices) =>
+        scopedServices.GetRequiredService<IAIEntityInspection>();
 
-        public Task<TranslationValidation> ValidateAsync(
-            TranslationValidationRequest request,
-            CancellationToken cancellationToken) =>
-            throw new NotSupportedException("Diagram inspection does not execute workflows.");
-    }
+    private static LocalEntityDescriptor[] Create() => new ServiceCollection()
+        .ConfigureAIEntities()
+        .AddMafPlaygroundSampleEntities()
+        .Registrations
+        .Select(registration => new LocalEntityDescriptor(
+            registration.Descriptor.Id,
+            registration.Descriptor.Kind == AIEntityKind.Workflow
+                ? LocalEntityKind.Workflow
+                : LocalEntityKind.Agent,
+            registration.Descriptor.Description,
+            registration.Descriptor.InputType,
+            registration.InputExample ?? throw new InvalidOperationException(
+                $"Entity '{registration.Descriptor.Id}' must register an input example."),
+            RetrievalEntityIds.Contains(registration.Descriptor.Id)))
+        .ToArray();
 }

@@ -51,12 +51,9 @@ public sealed class ServeCommand : ICliCommand
                 .Configure<StudioOptions>((server, limits) => server.Limits.MaxRequestBodySize = (long)limits.MaxPayloadBytes + 4096);
             builder.Services.AddSingleton(access);
             builder.Services.AddSingleton(await StudioSourceRevision.ReadAsync(Environment.CurrentDirectory, token));
-            builder.Services.AddLocalUserContext();
-            builder.Services.AddAIRuntime(builder.Configuration, AIStartupValidationMode.LocalInspection).AddMafPlaygroundSampleEntities();
-            builder.Services.AddInMemoryAgentSessions();
-            builder.Services.AddSingleton(RepositoryHelpAgentConfiguration.Definition);
-            builder.Services.ConfigureLocalEntityOptions(builder.Configuration);
-            builder.Services.AddConfiguredAIProviders(builder.Configuration);
+            builder.Services.AddLocalRuntime(
+                builder.Configuration,
+                validationMode: AIStartupValidationMode.LocalInspection);
             AddOptionalRetrieval(builder.Services, builder.Configuration);
             builder.Services.AddMafPlaygroundObservability(builder.Configuration);
 

@@ -2,10 +2,7 @@ using System.CommandLine;
 using MafPlayground.AI;
 using MafPlayground.CLI.Execution;
 using MafPlayground.CLI.Extensions;
-using MafPlayground.CLI.Helpers;
-using MafPlayground.AI.Agents.BasicAgent;
-using MafPlayground.AI.Guards;
-using MafPlayground.AI.Resilience;
+using MafPlayground.CLI.Inspection;
 using MafPlayground.Observability;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -74,17 +71,7 @@ public static class BasicAgentCommand
             return 2;
         }
 
-        builder.Services.AddLocalUserContext();
-        builder.Services
-            .AddAICore(modelSelection)
-            .AddBasicAgent();
-        builder.Services.Configure<BasicAgentOptions>(
-            configuration.GetSection(BasicAgentOptions.ConfigurationSectionName));
-        builder.Services.Configure<AIGuardOptions>(
-            configuration.GetSection(AIGuardOptions.ConfigurationSectionName));
-        builder.Services.Configure<AIResilienceOptions>(
-            configuration.GetSection(AIResilienceOptions.ConfigurationSectionName));
-        builder.Services.AddConfiguredAIProviders(configuration);
+        builder.Services.AddLocalRuntime(configuration, modelSelection);
         builder.Services.AddMafPlaygroundObservability(configuration);
         builder.Services.AddSingleton<InteractiveAgentConsole>();
 
@@ -98,11 +85,11 @@ public static class BasicAgentCommand
                 await host.StartAsync(cancellationToken);
                 hostStarted = true;
 
-                BasicAgent basicAgent = host.Services.GetRequiredService<BasicAgent>();
+                await using AsyncServiceScope scope = host.Services.CreateAsyncScope();
                 InteractiveAgentConsole console =
                     host.Services.GetRequiredService<InteractiveAgentConsole>();
                 return await console.RunAsync(
-                    basicAgent.Agent,
+                    LocalEntityCatalog.GetAgent(scope.ServiceProvider, "basic-agent"),
                     modelSelection,
                     commandOptions.Prompt,
                     commandOptions.Watch,

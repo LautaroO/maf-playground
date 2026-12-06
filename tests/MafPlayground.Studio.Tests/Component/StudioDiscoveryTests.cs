@@ -55,19 +55,6 @@ public sealed class StudioDiscoveryTests
         Assert.Equal("hello world", (await fixture.RunAsync(new { message = "hello" })).Output.GetProperty("text").GetString());
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ExplicitLegacySources_WithInvalidDependenciesStillFailProviderValidation(bool help)
-    {
-        AggregateException error = Assert.Throws<AggregateException>(() => new StudioExecutionFixture(services =>
-        {
-            if (help) services.AddHelpAgent(new("host-help", "Host help", "Explain this host."));
-            else services.AddBasicRagAgent();
-        }));
-        Assert.Contains(typeof(IChatClient).FullName!, error.Message);
-    }
-
     [Fact]
     public async Task NovelEntity_ExecutesAndSerializesUsingTheDiscoveredContracts()
     {

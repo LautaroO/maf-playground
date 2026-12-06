@@ -65,10 +65,8 @@ public sealed class AppSettingsTests
             "AI:Guards:Profiles:Default:Budget:Enabled"));
         Assert.Equal(0.05m, configuration.GetValue<decimal>(
             "AI:Guards:Profiles:Default:Budget:MaxCostPerRun"));
-        Assert.Equal("Default", configuration["AI:Agents:Basic:GuardProfile"]);
-        Assert.Equal("Default", configuration["AI:Agents:BasicRag:GuardProfile"]);
-        Assert.Equal("Default", configuration["AI:Agents:RepositoryHelp:GuardProfile"]);
-        Assert.Equal("Default", configuration["AI:Workflows:Translation:GuardProfile"]);
+        Assert.Equal("Default", configuration["AI:Defaults:GuardProfile"]);
+        Assert.Null(configuration["AI:Workflows:Translation:GuardProfile"]);
     }
 
     [Fact]

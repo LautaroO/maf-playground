@@ -71,7 +71,7 @@ internal sealed partial class InspectorScreen : View
     private void Run()
     {
         if (!Pending.IsCompleted || !_updates.IsEmpty) return;
-        if (_entity.CreateAgent is null && _entity.StreamWorkflow is null)
+        if (_entity.IsArchived)
         {
             MessageBox.Query(StudioTerminal.App, "Archived entity", "This entity is unavailable in the local catalog.", "Close");
             return;

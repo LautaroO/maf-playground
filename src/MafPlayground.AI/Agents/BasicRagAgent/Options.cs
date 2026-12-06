@@ -1,5 +1,3 @@
-using MafPlayground.AI.Guards;
-
 namespace MafPlayground.AI.Agents.BasicRagAgent;
 
 public sealed class BasicRagAgentOptions
@@ -7,8 +5,6 @@ public sealed class BasicRagAgentOptions
     public const string ConfigurationSectionName = "AI:Agents:BasicRag";
 
     public string KnowledgeBase { get; set; } = "Help";
-
-    public string GuardProfile { get; set; } = GuardProfileNames.Default;
 
     public RagRetrievalOptions Retrieval { get; set; } = new();
 }

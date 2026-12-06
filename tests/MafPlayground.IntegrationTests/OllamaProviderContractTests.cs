@@ -5,6 +5,8 @@ using MafPlayground.AI.Configuration;
 using MafPlayground.Providers.Ollama;
 using MafPlayground.Retrieval;
 using MafPlayground.Retrieval.Documents;
+using MafPlayground.AI.Runtime.Providers;
+using MafPlayground.Tests;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DataIngestion;
@@ -20,7 +22,7 @@ public sealed class OllamaProviderContractTests
     public async Task ChatClient_SupportsStructuredOutputAndUsageMetadata()
     {
         using ServiceProvider services = CreateServices();
-        IChatClient chatClient = services.GetRequiredService<IChatClient>();
+        IChatClient chatClient = services.GetRequiredService<IAIChatClientFactory>().Create("provider-contract");
         using CancellationTokenSource timeout = new(TimeSpan.FromMinutes(2));
 
         ChatResponse<ContractResponse> response = await chatClient
@@ -46,7 +48,7 @@ public sealed class OllamaProviderContractTests
     public async Task ChatClient_StreamsText()
     {
         using ServiceProvider services = CreateServices();
-        IChatClient chatClient = services.GetRequiredService<IChatClient>();
+        IChatClient chatClient = services.GetRequiredService<IAIChatClientFactory>().Create("provider-contract");
         using CancellationTokenSource timeout = new(TimeSpan.FromMinutes(2));
         List<ChatResponseUpdate> updates = [];
 
@@ -119,7 +121,7 @@ public sealed class OllamaProviderContractTests
         IConfiguration configuration = CreateConfiguration();
         ServiceCollection services = new();
         services.AddOllamaProvider(configuration);
-        services.AddAICore(selection);
+        services.AddTestAIRuntime(selection.ToString());
         return services.BuildServiceProvider();
     }
 

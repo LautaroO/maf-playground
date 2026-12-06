@@ -10,9 +10,10 @@ Runtime settings bind from `AI:Defaults` and `AI:Entities:{id}`. Entity settings
 override model, guard profile, and model-call timeout. Provider SDK types remain
 inside provider adapter projects.
 
+`AddAIRuntime` is the single runtime registration; it does not register a global
+`IChatClient`. Resolve clients per entity through `IAIChatClientFactory`.
 The older `AI:Resilience:ModelCallTimeout` setting is retained only as the
-fallback used by existing CLI/RAG/Help composition. New hosts should configure
-`AI:Defaults:ModelCallTimeout` and entity overrides.
+fallback when `AI:Defaults:ModelCallTimeout` and entity overrides are absent.
 
 `AddInMemoryAgentSessions` is an explicit development/test option. It has bounded
 capacity and retention, enforces caller ownership and optimistic concurrency,

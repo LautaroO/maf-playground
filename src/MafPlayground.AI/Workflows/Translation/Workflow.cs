@@ -15,17 +15,16 @@ public sealed class TranslationWorkflowFactory(
     private readonly TranslationWorkflowOptions _options = options.Value;
     private readonly AgentTelemetryOptions _telemetryOptions = telemetryOptions.Value;
 
-    public Workflow Create() => Create(includeInspectionEvents: false);
+    /// <summary>Builds the typed workflow guarded by the given profile, usually the entity's resolved guard profile.</summary>
+    public Workflow Create(string guardProfile) => Create(guardProfile, includeInspectionEvents: false);
 
-    internal Workflow Create(bool includeInspectionEvents) =>
-        Create("translation-workflow", useChatProtocol: false, _options.GuardProfile, includeInspectionEvents);
-
-    public Workflow CreateForRuntime(string guardProfile) =>
-        Create("translation-workflow", useChatProtocol: false, guardProfile);
+    internal Workflow Create(string guardProfile, bool includeInspectionEvents) =>
+        Create("translation-workflow", useChatProtocol: false, guardProfile, includeInspectionEvents);
 
     public Workflow CreateForDevUI(
+        string guardProfile,
         string workflowName = "translation-workflow") =>
-        Create(workflowName, useChatProtocol: true, _options.GuardProfile);
+        Create(workflowName, useChatProtocol: true, guardProfile);
 
     private Workflow Create(
         string workflowName,
@@ -34,6 +33,7 @@ public sealed class TranslationWorkflowFactory(
         bool includeInspectionEvents = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(workflowName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardProfile);
         string[] supportedLanguages = TranslationWorkflowHelpers.ValidateSupportedLanguages(
             _options.SupportedTargetLanguages);
 
@@ -113,14 +113,14 @@ public sealed class TranslationWorkflowFactory(
         TranslationWorkflowHelpers.ValidateRequest(request, _options);
 }
 
-public sealed class TranslationWorkflowRunner(TranslationWorkflowFactory workflowFactory)
+public sealed class TranslationWorkflowRunner(TranslationWorkflowFactory workflowFactory, string guardProfile)
 {
     public async Task<TranslationWorkflowResult> RunAsync(
         TranslationWorkflowRequest request,
         CancellationToken cancellationToken = default)
     {
         TranslationWorkflowRequest validatedRequest = workflowFactory.Validate(request);
-        Workflow workflow = workflowFactory.Create();
+        Workflow workflow = workflowFactory.Create(guardProfile);
         await using Run run = await InProcessExecution.RunAsync(
             workflow,
             new TranslationWorkflowInput(
@@ -147,7 +147,7 @@ public sealed class TranslationWorkflowRunner(TranslationWorkflowFactory workflo
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         TranslationWorkflowRequest validatedRequest = workflowFactory.Validate(request);
-        Workflow workflow = workflowFactory.Create(includeInspectionEvents);
+        Workflow workflow = workflowFactory.Create(guardProfile, includeInspectionEvents);
         await using StreamingRun run = await InProcessExecution.RunStreamingAsync(
             workflow,
             new TranslationWorkflowInput(

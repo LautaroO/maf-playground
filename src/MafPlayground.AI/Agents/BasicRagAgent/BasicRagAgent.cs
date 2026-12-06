@@ -15,9 +15,10 @@ public sealed class BasicRagAgent
         CitationValidator citationValidator,
         IRagAnswerRepairService repairService,
         AgentGuardPipeline guardPipeline,
-        IOptions<BasicRagAgentOptions> options,
+        string guardProfile,
         IOptions<AgentTelemetryOptions>? telemetryOptions = null)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardProfile);
         Agent = GroundedKnowledgeAgentComposer.Create(
             chatClient,
             "basic-rag-agent",
@@ -28,7 +29,7 @@ public sealed class BasicRagAgent
             citationValidator,
             repairService,
             guardPipeline,
-            options.Value.GuardProfile,
+            guardProfile,
             telemetryOptions?.Value.EnableSensitiveData ?? false);
     }
 

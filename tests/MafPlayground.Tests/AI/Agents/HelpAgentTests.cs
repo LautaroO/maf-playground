@@ -4,6 +4,7 @@ using MafPlayground.AI.Agents.HelpAgent;
 using MafPlayground.AI.Guards;
 using MafPlayground.AI.Guards.Content;
 using MafPlayground.Retrieval;
+using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 
@@ -11,12 +12,6 @@ namespace MafPlayground.Tests.AI.Agents;
 
 public sealed class HelpAgentTests
 {
-    [Fact]
-    public void Agent_RejectsMissingFactory()
-    {
-        Assert.Throws<ArgumentNullException>(() => new HelpAgent(null!));
-    }
-
     [Fact]
     public void Definition_RejectsEmptyHostMetadata()
     {
@@ -63,7 +58,7 @@ public sealed class HelpAgentTests
                 MaximumAdditionalSearches = 1,
             },
         };
-        HelpAgent agent = new(new HelpAgentFactory(
+        AIAgent agent = new HelpAgentFactory(
             chatClient,
             searchFactory,
             new CitationValidator(),
@@ -71,11 +66,12 @@ public sealed class HelpAgentTests
             AgentGuardPipeline.CreateDisabled(),
             new ContentGuard(new RegexPiiContentInspector()),
             new GuardProfileResolver(Options.Create(new AIGuardOptions())),
+            GuardProfileNames.Default,
             CreateDefinition(),
             Options.Create(options),
-            new StubCapabilityCatalog()));
+            new StubCapabilityCatalog()).Create();
 
-        string response = (await agent.Agent.RunAsync(
+        string response = (await agent.RunAsync(
             "¿Cómo ejecuto el agente de ayuda?")).Text;
 
         Assert.Equal("RepositoryHelp", searchFactory.KnowledgeBase?.Value);
@@ -121,11 +117,11 @@ public sealed class HelpAgentTests
             """
             {"insufficientEvidence":false,"claims":[{"text":"Run `dotnet run --project src/MafPlayground.CLI -- devui`.","citationIds":["e1"]}]}
             """);
-        HelpAgent agent = CreateAgent(
+        AIAgent agent = CreateAgent(
             chatClient,
             new StubCapabilityCatalog());
 
-        string response = (await agent.Agent.RunAsync(
+        string response = (await agent.RunAsync(
             "¿Cómo ejecuto DevUI?")).Text;
 
         Assert.Equal(2, chatClient.CallCount);
@@ -147,11 +143,11 @@ public sealed class HelpAgentTests
             "capabilityId",
             "unknown command",
             """{"insufficientEvidence":true,"claims":[]}""");
-        HelpAgent agent = CreateAgent(
+        AIAgent agent = CreateAgent(
             chatClient,
             new StubCapabilityCatalog());
 
-        string response = (await agent.Agent.RunAsync(
+        string response = (await agent.RunAsync(
             "Run a command that does not exist.")).Text;
 
         Assert.Equal(2, chatClient.CallCount);
@@ -170,11 +166,11 @@ public sealed class HelpAgentTests
             "capabilityId",
             new string('x', 513),
             """{"insufficientEvidence":true,"claims":[]}""");
-        HelpAgent agent = CreateAgent(
+        AIAgent agent = CreateAgent(
             chatClient,
             new StubCapabilityCatalog());
 
-        string response = (await agent.Agent.RunAsync(
+        string response = (await agent.RunAsync(
             "Find an invalid capability.")).Text;
 
         Assert.Contains(
@@ -193,9 +189,9 @@ public sealed class HelpAgentTests
             """);
         StubKnowledgeSearchFactory searchFactory = new([]);
         StubCapabilityCatalog capabilityCatalog = new();
-        HelpAgent agent = CreateAgent(chatClient, capabilityCatalog, searchFactory: searchFactory);
+        AIAgent agent = CreateAgent(chatClient, capabilityCatalog, searchFactory: searchFactory);
 
-        string response = (await agent.Agent.RunAsync(
+        string response = (await agent.RunAsync(
             "Hola, mi nombre es Lautaro y voy a hacerte un par de consultas.")).Text;
 
         Assert.Equal("¡Hola, Lautaro! Cuando quieras, haceme tus consultas.", response);
@@ -215,14 +211,14 @@ public sealed class HelpAgentTests
             """);
         chatClient.EnqueueResponse(
             """{"insufficientEvidence":true,"claims":[],"clarifyingQuestion":"¿Sobre qué parte de la app querés consultar?"}""");
-        HelpAgent agent = CreateAgent(chatClient, new StubCapabilityCatalog());
+        AIAgent agent = CreateAgent(chatClient, new StubCapabilityCatalog());
         Microsoft.Agents.AI.AgentSession session =
-            await agent.Agent.CreateSessionAsync();
+            await agent.CreateSessionAsync();
 
-        await agent.Agent.RunAsync(
+        await agent.RunAsync(
             "Hola, mi nombre es Lautaro y voy a hacerte un par de consultas.",
             session);
-        await agent.Agent.RunAsync("Tengo una duda.", session);
+        await agent.RunAsync("Tengo una duda.", session);
 
         Assert.Contains(
             chatClient.Requests[1],
@@ -250,12 +246,12 @@ public sealed class HelpAgentTests
             new RagAnswerDraft(
                 false,
                 [new RagClaim($"Run `{invocation}`.", ["e1"])]));
-        HelpAgent agent = CreateAgent(
+        AIAgent agent = CreateAgent(
             chatClient,
             new StubCapabilityCatalog(),
             repairService);
 
-        string response = (await agent.Agent.RunAsync(
+        string response = (await agent.RunAsync(
             "How do I run DevUI?")).Text;
 
         Assert.True(repairService.WasCalled);
@@ -274,12 +270,12 @@ public sealed class HelpAgentTests
             """);
         RecordingRepairService repairService = new(
             new RagAnswerDraft(true, []));
-        HelpAgent agent = CreateAgent(
+        AIAgent agent = CreateAgent(
             chatClient,
             new StubCapabilityCatalog(),
             repairService);
 
-        string response = (await agent.Agent.RunAsync(
+        string response = (await agent.RunAsync(
             "How do I run DevUI?")).Text;
 
         Assert.True(repairService.WasCalled);
@@ -296,11 +292,11 @@ public sealed class HelpAgentTests
             """
             {"insufficientEvidence":false,"claims":[{"text":"Run `dotnet run --project src/MafPlayground.CLI -- devui`.","citationIds":["e1"]}]}
             """);
-        HelpAgent agent = CreateAgent(
+        AIAgent agent = CreateAgent(
             chatClient,
             new StubCapabilityCatalog());
 
-        string response = (await agent.Agent.RunAsync(
+        string response = (await agent.RunAsync(
             "Which CLI command should I use?")).Text;
 
         Assert.Equal(2, chatClient.CallCount);
@@ -322,11 +318,11 @@ public sealed class HelpAgentTests
             "request",
             "operate the warp drive",
             """{"insufficientEvidence":true,"claims":[]}""");
-        HelpAgent agent = CreateAgent(
+        AIAgent agent = CreateAgent(
             chatClient,
             new StubCapabilityCatalog());
 
-        string response = (await agent.Agent.RunAsync(
+        string response = (await agent.RunAsync(
             "Which CLI command should I use?")).Text;
 
         Assert.Contains(
@@ -347,14 +343,14 @@ public sealed class HelpAgentTests
             """);
         chatClient.EnqueueResponse(
             """{"insufficientEvidence":true,"claims":[],"clarifyingQuestion":null}""");
-        HelpAgent agent = CreateAgent(chatClient, new StubCapabilityCatalog());
+        AIAgent agent = CreateAgent(chatClient, new StubCapabilityCatalog());
         Microsoft.Agents.AI.AgentSession session =
-            await agent.Agent.CreateSessionAsync();
+            await agent.CreateSessionAsync();
 
-        string firstResponse = (await agent.Agent.RunAsync(
+        string firstResponse = (await agent.RunAsync(
             "Help me.",
             session)).Text;
-        string secondResponse = (await agent.Agent.RunAsync(
+        string secondResponse = (await agent.RunAsync(
             "The reporting area.",
             session)).Text;
 
@@ -374,11 +370,11 @@ public sealed class HelpAgentTests
             "request",
             new string('x', 513),
             """{"insufficientEvidence":true,"claims":[]}""");
-        HelpAgent agent = CreateAgent(
+        AIAgent agent = CreateAgent(
             chatClient,
             new StubCapabilityCatalog());
 
-        string response = (await agent.Agent.RunAsync(
+        string response = (await agent.RunAsync(
             "Which CLI command should I use?")).Text;
 
         Assert.Contains(
@@ -388,12 +384,12 @@ public sealed class HelpAgentTests
         Assert.Equal(CitationValidator.NoEvidenceAnswer, response);
     }
 
-    private static HelpAgent CreateAgent(
+    private static AIAgent CreateAgent(
         IChatClient chatClient,
         IHelpCapabilityCatalog capabilityCatalog,
         IRagAnswerRepairService? repairService = null,
         StubKnowledgeSearchFactory? searchFactory = null) =>
-        new(new HelpAgentFactory(
+        new HelpAgentFactory(
             chatClient,
             searchFactory ?? new StubKnowledgeSearchFactory([]),
             new CitationValidator(),
@@ -401,9 +397,10 @@ public sealed class HelpAgentTests
             AgentGuardPipeline.CreateDisabled(),
             new ContentGuard(new RegexPiiContentInspector()),
             new GuardProfileResolver(Options.Create(new AIGuardOptions())),
+            GuardProfileNames.Default,
             CreateDefinition(),
             Options.Create(new HelpAgentOptions { KnowledgeBase = "RepositoryHelp" }),
-            capabilityCatalog));
+            capabilityCatalog).Create();
 
     private static HelpAgentDefinition CreateDefinition() => new(
         "test-help-agent",

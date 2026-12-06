@@ -9,11 +9,6 @@ using Microsoft.Extensions.Options;
 
 namespace MafPlayground.AI.Agents.HelpAgent;
 
-public interface IHelpAgentFactory
-{
-    AIAgent Create();
-}
-
 public sealed class HelpAgentFactory(
     IChatClient chatClient,
     IKnowledgeSearchFactory searchFactory,
@@ -22,13 +17,15 @@ public sealed class HelpAgentFactory(
     AgentGuardPipeline guardPipeline,
     ContentGuard contentGuard,
     GuardProfileResolver guardProfileResolver,
+    string guardProfile,
     HelpAgentDefinition definition,
     IOptions<HelpAgentOptions> options,
     IHelpCapabilityCatalog capabilityCatalog,
-    IOptions<AgentTelemetryOptions>? telemetryOptions = null) : IHelpAgentFactory
+    IOptions<AgentTelemetryOptions>? telemetryOptions = null)
 {
     public AIAgent Create()
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardProfile);
         HelpAgentOptions settings = options.Value;
         IKnowledgeSearch search = searchFactory.Create(
             new KnowledgeBaseId(settings.KnowledgeBase),
@@ -45,7 +42,7 @@ public sealed class HelpAgentFactory(
             settings.Retrieval,
             invocationContextAccessor,
             contentGuard,
-            guardProfileResolver.Resolve(settings.GuardProfile),
+            guardProfileResolver.Resolve(guardProfile),
             retrieveAutomatically: false);
         HelpCapabilityContextProvider capabilityContextProvider = new(
             capabilityCatalog,
@@ -60,7 +57,7 @@ public sealed class HelpAgentFactory(
             citationValidator,
             repairService,
             guardPipeline,
-            settings.GuardProfile,
+            guardProfile,
             telemetryOptions?.Value.EnableSensitiveData ?? false);
     }
 

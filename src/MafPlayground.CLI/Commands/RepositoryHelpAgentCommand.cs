@@ -5,6 +5,7 @@ using MafPlayground.AI.Guards;
 using MafPlayground.AI.Resilience;
 using MafPlayground.CLI.Execution;
 using MafPlayground.CLI.Extensions;
+using MafPlayground.CLI.Inspection;
 using MafPlayground.CLI.Documentation;
 using MafPlayground.Observability;
 using MafPlayground.Retrieval;
@@ -70,19 +71,7 @@ public static class RepositoryHelpAgentCommand
             return 2;
         }
 
-        builder.Services
-            .AddAICore(chatSelection)
-            .AddHelpAgent(RepositoryHelpAgentConfiguration.Definition);
-        builder.Services.AddSingleton<IHelpCapabilityCatalog>(
-            new SystemCommandLineHelpCapabilityCatalog(Parser.CreateRootCommand()));
-        builder.Services.Configure<AIGuardOptions>(
-            builder.Configuration.GetSection(AIGuardOptions.ConfigurationSectionName));
-        builder.Services.Configure<HelpAgentOptions>(
-            builder.Configuration.GetSection(
-                RepositoryHelpAgentConfiguration.ConfigurationSectionName));
-        builder.Services.Configure<AIResilienceOptions>(
-            builder.Configuration.GetSection(AIResilienceOptions.ConfigurationSectionName));
-        builder.Services.AddConfiguredAIProviders(builder.Configuration);
+        builder.Services.AddLocalRuntime(builder.Configuration, chatSelection);
         try
         {
             builder.Services.AddConfiguredRetrieval(builder.Configuration);
@@ -101,12 +90,11 @@ public static class RepositoryHelpAgentCommand
             await host.StartAsync(cancellationToken);
             try
             {
-                HelpAgent agent = host.Services
-                    .GetRequiredService<HelpAgent>();
+                await using AsyncServiceScope scope = host.Services.CreateAsyncScope();
                 InteractiveAgentConsole console = host.Services
                     .GetRequiredService<InteractiveAgentConsole>();
                 return await console.RunAsync(
-                    agent.Agent,
+                    LocalEntityCatalog.GetAgent(scope.ServiceProvider, "repository-help-agent"),
                     chatSelection,
                     commandOptions.Prompt,
                     commandOptions.Watch,

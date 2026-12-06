@@ -13,7 +13,7 @@ internal sealed partial class InspectorScreen
         var entity = _entity;
         _cases.Open(entity.Id, _model ?? "local", _input, json => _input = json, () =>
         {
-            if (entity.CreateAgent is null && entity.StreamWorkflow is null)
+            if (entity.IsArchived)
             {
                 MessageBox.Query(StudioTerminal.App, "Archived entity", "This entity is unavailable in the local catalog.", "Close");
                 return false;
@@ -28,7 +28,7 @@ internal sealed partial class InspectorScreen
     {
         if (!Pending.IsCompleted || !_updates.IsEmpty) { MessageBox.Query(StudioTerminal.App, "Compare models", "Wait for the current run to finish.", "Close"); return; }
         var entity = _entity;
-        if (entity.CreateAgent is null && entity.StreamWorkflow is null)
+        if (entity.IsArchived)
         {
             MessageBox.Query(StudioTerminal.App, "Compare models", "This entity is unavailable in the local catalog.", "Close");
             return;

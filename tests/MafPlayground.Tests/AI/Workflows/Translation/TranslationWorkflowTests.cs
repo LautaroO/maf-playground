@@ -319,7 +319,7 @@ public sealed class TranslationWorkflowTests
     public void Workflow_UsesOnlyTranslationAndValidationNodesPerLanguage()
     {
         TranslationWorkflowFactory factory = CreateFactory(new FeedbackTranslationModel());
-        Workflow workflow = factory.Create();
+        Workflow workflow = factory.Create(GuardProfileNames.Default);
 
         string graph = WorkflowVisualizer.ToMermaidString(workflow);
 
@@ -543,7 +543,7 @@ public sealed class TranslationWorkflowTests
     {
         FeedbackTranslationModel model = new();
         TranslationWorkflowFactory factory = CreateFactory(model);
-        Workflow workflow = factory.CreateForDevUI();
+        Workflow workflow = factory.CreateForDevUI(GuardProfileNames.Default);
 
         Assert.Equal(
             "Translates text into multiple target languages in parallel, " +
@@ -572,7 +572,7 @@ public sealed class TranslationWorkflowTests
     {
         FeedbackTranslationModel model = new();
         TranslationWorkflowFactory factory = CreateFactory(model);
-        Workflow workflow = factory.CreateForDevUI();
+        Workflow workflow = factory.CreateForDevUI(GuardProfileNames.Default);
         DataContent attachment = new(
             Encoding.UTF8.GetBytes("""
                 {"text":"Hello","targetLanguages":["es"]}
@@ -601,7 +601,7 @@ public sealed class TranslationWorkflowTests
     {
         FeedbackTranslationModel model = new();
         TranslationWorkflowFactory factory = CreateFactory(model);
-        Workflow workflow = factory.CreateForDevUI();
+        Workflow workflow = factory.CreateForDevUI(GuardProfileNames.Default);
 
         await using Run run = await InProcessExecution.RunAsync(
             workflow,
@@ -624,7 +624,7 @@ public sealed class TranslationWorkflowTests
     {
         FeedbackTranslationModel model = new();
         TranslationWorkflowFactory factory = CreateFactory(model);
-        Workflow workflow = factory.CreateForDevUI();
+        Workflow workflow = factory.CreateForDevUI(GuardProfileNames.Default);
 
         await using Run run = await InProcessExecution.RunAsync(
             workflow,
@@ -647,7 +647,7 @@ public sealed class TranslationWorkflowTests
     {
         FeedbackTranslationModel model = new();
         TranslationWorkflowFactory factory = CreateFactory(model);
-        Workflow workflow = factory.CreateForDevUI();
+        Workflow workflow = factory.CreateForDevUI(GuardProfileNames.Default);
 
         await using Run run = await InProcessExecution.RunAsync(
             workflow,
@@ -691,7 +691,7 @@ public sealed class TranslationWorkflowTests
     private static TranslationWorkflowRunner CreateRunner(
         ITranslationModel model,
         TranslationWorkflowOptions? workflowOptions = null) =>
-        new(CreateFactory(model, workflowOptions));
+        new(CreateFactory(model, workflowOptions), GuardProfileNames.Default);
 
     private static TranslationWorkflowFactory CreateFactory(
         ITranslationModel model,

@@ -29,7 +29,7 @@ public sealed class EntityInputRendererTests
     }
 
     [Fact]
-    public async Task RenderAsync_AgentDeclaresConversationalStringInput()
+    public async Task RenderAsync_AgentDeclaresItsRegisteredMessageRequest()
     {
         LocalEntityDescriptor descriptor = Assert.Single(
             LocalEntityCatalog.All,
@@ -39,8 +39,11 @@ public sealed class EntityInputRendererTests
         await new EntityInputRenderer(output).RenderAsync(descriptor);
 
         using JsonDocument document = JsonDocument.Parse(output.ToString());
+        JsonElement root = document.RootElement;
+        Assert.Equal("object", root.GetProperty("schema").GetProperty("type").GetString());
+        Assert.True(root.GetProperty("schema").GetProperty("properties").TryGetProperty("message", out _));
         Assert.Equal(
-            "string",
-            document.RootElement.GetProperty("schema").GetProperty("type").GetString());
+            "How long does a password-reset link remain valid?",
+            root.GetProperty("example").GetProperty("message").GetString());
     }
 }

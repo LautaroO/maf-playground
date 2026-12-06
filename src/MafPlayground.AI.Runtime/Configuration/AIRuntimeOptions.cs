@@ -32,4 +32,7 @@ public interface IAIEntityRuntimeOptionsResolver
     ResolvedAIEntityRuntimeOptions Resolve(string entityId);
 
     ResolvedAIEntityRuntimeOptions Resolve(string entityId, AIExecutionProfileOptions profile);
+
+    /// <summary>Resolves only the configured guard profile, which needs no model selection.</summary>
+    string ResolveGuardProfile(string entityId);
 }

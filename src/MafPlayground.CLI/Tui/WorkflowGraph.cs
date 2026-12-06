@@ -13,7 +13,9 @@ internal sealed class WorkflowGraph
     private readonly (string From, string To)[] _edges;
 
     public static WorkflowGraph For(LocalEntityDescriptor entity, IConfiguration configuration) =>
-        entity.CreateWorkflowDiagram is null ? new(entity.Id, [entity.Id], []) : From(entity.CreateWorkflowDiagram(configuration));
+        entity.Kind == LocalEntityKind.Workflow
+            ? From(LocalEntityCatalog.CreateWorkflowDiagram(configuration, entity.Id))
+            : new(entity.Id, [entity.Id], []);
 
     public static WorkflowGraph From(Workflow workflow) => new(workflow.StartExecutorId,
         workflow.ReflectExecutors().Keys, workflow.ReflectEdges().Values.SelectMany(group => group)

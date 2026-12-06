@@ -52,7 +52,6 @@ public static class SampleAIServiceExtensions
                     var options = Options.Create(new TranslationWorkflowOptions
                     {
                         SupportedTargetLanguages = configured.SupportedTargetLanguages.ToArray(),
-                        GuardProfile = context.RuntimeOptions.GuardProfile,
                         MaxTargetLanguages = configured.MaxTargetLanguages,
                         MaxInputCharacters = configured.MaxInputCharacters,
                         MaxTranslationRetries = configured.MaxTranslationRetries,
@@ -63,8 +62,9 @@ public static class SampleAIServiceExtensions
                         context.Own(services.GetRequiredService<IAIChatClientFactory>().Create(context.RuntimeOptions))));
                     var factory = new TranslationWorkflowFactory(new TranslationService(model, options, guards), options,
                         services.GetRequiredService<IOptions<AgentTelemetryOptions>>(), guards);
-                    return new TranslationWorkflowEntity(new TranslationWorkflowSource(factory), services.GetRequiredService<IMafWorkflowRunner>(),
-                        services.GetRequiredService<IAIEntityRuntimeOptionsResolver>(), context.RuntimeOptions);
+                    return new TranslationWorkflowEntity(
+                        new TranslationWorkflowSource(factory, context.RuntimeOptions.GuardProfile),
+                        services.GetRequiredService<IMafWorkflowRunner>());
                 })
                 .WithStreamingEvents()
                 .WithOutcomeClassifier<TranslationWorkflowResult>(TranslationOutcomeClassifier.Classify)
@@ -78,11 +78,13 @@ public static class SampleAIServiceExtensions
     {
         builder.Services.AddBasicRagAgentOptions();
         builder.Services.TryAddSingleton<CitationValidator>();
+        builder.Services.TryAddSingleton<IBasicRagAgentSource, BasicRagAgentSource>();
         return builder.AddAgent<BasicRagAgentEntity, BasicRagAgentRequest, BasicRagAgentResponse>("basic-rag-agent", entity => entity
             .WithDescription("A grounded assistant answering from the configured knowledge base.")
             .WithInputExample(new BasicRagAgentRequest("How long does a password-reset link remain valid?"))
-            .WithMafAgentSource((services, _) => new SampleAgentSource(() => BasicRagAgentEntity.GetDefaultAgent(services.GetService<BasicRagAgent>())))
-            .WithProfileFactory<BasicRagAgentEntity>((services, context) => new(() => GroundedAgentProfiles.CreateRag(services, context), services.GetServices<IAgentSessionStore>()))
+            .WithMafAgentSource<IBasicRagAgentSource>()
+            .WithProfileFactory<BasicRagAgentEntity>((services, context) => new(
+                () => GroundedAgentProfiles.CreateRag(services, context.RuntimeOptions, context.RegisterResource), services.GetServices<IAgentSessionStore>()))
             .WithAvailability(services => GroundedAvailability(services, help: false))
             .WithStreamingEvents().EnableSessions().RequireAuthorization("AI.BasicRag"));
     }
@@ -91,11 +93,13 @@ public static class SampleAIServiceExtensions
     {
         builder.Services.AddHelpAgentOptions();
         builder.Services.TryAddSingleton<CitationValidator>();
+        builder.Services.TryAddSingleton<IHelpAgentSource, HelpAgentSource>();
         return builder.AddAgent<HelpAgentEntity, HelpAgentRequest, HelpAgentResponse>("repository-help-agent", entity => entity
             .WithDescription("A grounded assistant for host-provided documentation and capabilities.")
             .WithInputExample(new HelpAgentRequest("What can this application do?"))
-            .WithMafAgentSource((services, _) => new SampleAgentSource(() => HelpAgentEntity.GetDefaultAgent(services.GetService<HelpAgent>())))
-            .WithProfileFactory<HelpAgentEntity>((services, context) => new(() => GroundedAgentProfiles.CreateHelp(services, context), services.GetServices<IAgentSessionStore>()))
+            .WithMafAgentSource<IHelpAgentSource>()
+            .WithProfileFactory<HelpAgentEntity>((services, context) => new(
+                () => GroundedAgentProfiles.CreateHelp(services, context.RuntimeOptions, context.RegisterResource), services.GetServices<IAgentSessionStore>()))
             .WithAvailability(services => GroundedAvailability(services, help: true))
             .WithStreamingEvents().EnableSessions().RequireAuthorization("AI.Help"));
     }
@@ -109,14 +113,6 @@ public static class SampleAIServiceExtensions
         return AIEntityAvailability.Available;
     }
 
-    public static IServiceCollection AddAIServices(
-        this IServiceCollection services,
-        AIModelSelection modelSelection) => services
-        .AddAICore(modelSelection)
-        .AddBasicAgent()
-        .AddBasicRagAgent()
-        .AddTranslationWorkflow();
-
     private static AIBuilder AddBasicServices(AIBuilder builder)
     {
         builder.Services.AddBasicAgentEntityServices();
@@ -125,7 +121,7 @@ public static class SampleAIServiceExtensions
 
     private static AIBuilder AddTranslationServices(AIBuilder builder)
     {
-        builder.Services.AddTranslationWorkflow();
+        builder.Services.AddTranslationWorkflowServices();
         return builder;
     }
 }
