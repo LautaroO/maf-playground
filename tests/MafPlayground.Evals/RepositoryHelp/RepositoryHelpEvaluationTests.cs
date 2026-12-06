@@ -3,11 +3,14 @@ using MafPlayground.AI;
 using MafPlayground.AI.Agents.HelpAgent;
 using MafPlayground.AI.Configuration;
 using MafPlayground.AI.Resilience;
+using MafPlayground.AI.Runtime.Providers;
 using MafPlayground.CLI;
 using MafPlayground.CLI.Documentation;
 using MafPlayground.Providers.Google;
 using MafPlayground.Providers.Ollama;
 using MafPlayground.Retrieval;
+using MafPlayground.Tests;
+using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.AI.Evaluation;
 using Microsoft.Extensions.AI.Evaluation.Quality;
@@ -42,7 +45,7 @@ public sealed class RepositoryHelpEvaluationTests(ITestOutputHelper output)
         using ServiceProvider judgeServices = CreateJudgeServices(
             judgeModel,
             configuration);
-        IChatClient judgeClient = judgeServices.GetRequiredService<IChatClient>();
+        IChatClient judgeClient = judgeServices.GetRequiredService<IAIChatClientFactory>().Create("evaluation-judge");
         string executionName = Environment.GetEnvironmentVariable(
             "EVALUATION_EXECUTION_NAME") ??
             $"local-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}";
@@ -63,10 +66,10 @@ public sealed class RepositoryHelpEvaluationTests(ITestOutputHelper output)
                 configuration,
                 capabilityCatalog,
                 searchResults);
-            HelpAgent agent = subjectServices
-                .GetRequiredService<HelpAgent>();
+            AIAgent agent = subjectServices
+                .GetRequiredService<IHelpAgentSource>().Agent;
             Stopwatch subjectDuration = Stopwatch.StartNew();
-            string response = (await agent.Agent.RunAsync(
+            string response = (await agent.RunAsync(
                 evalCase.Question,
                 cancellationToken: timeout.Token)).Text;
             subjectDuration.Stop();
@@ -223,8 +226,9 @@ public sealed class RepositoryHelpEvaluationTests(ITestOutputHelper output)
         ServiceCollection services = new();
         AddProviders(services, configuration);
         services
-            .AddAICore(selection)
-            .AddHelpAgent(RepositoryHelpAgentConfiguration.Definition);
+            .AddHelpAgentDefinition(RepositoryHelpAgentConfiguration.Definition)
+            .AddTestAIRuntime(selection.ToString())
+            .AddHelpAgentEntity();
         services.Configure<HelpAgentOptions>(options =>
             options.KnowledgeBase = "RepositoryHelp");
         services.AddSingleton<IKnowledgeSearchFactory>(
@@ -239,7 +243,7 @@ public sealed class RepositoryHelpEvaluationTests(ITestOutputHelper output)
     {
         ServiceCollection services = new();
         AddProviders(services, configuration);
-        services.AddAICore(selection);
+        services.AddTestAIRuntime(selection.ToString());
         services.Configure<AIResilienceOptions>(options =>
             options.ModelCallTimeout = TimeSpan.FromMinutes(3));
         return services.BuildServiceProvider();

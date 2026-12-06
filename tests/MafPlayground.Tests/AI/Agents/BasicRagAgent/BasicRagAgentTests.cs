@@ -26,7 +26,7 @@ public sealed class BasicRagAgentTests
             new CitationValidator(),
             new StubRepairService(),
             MafPlayground.AI.Guards.AgentGuardPipeline.CreateDisabled(),
-            Microsoft.Extensions.Options.Options.Create(new BasicRagAgentOptions()));
+            MafPlayground.AI.Guards.GuardProfileNames.Default);
 
         AgentSession session = await agent.Agent.CreateSessionAsync();
         string response = (await agent.Agent.RunAsync(
@@ -69,7 +69,7 @@ public sealed class BasicRagAgentTests
             new CitationValidator(),
             new StubRepairService(),
             MafPlayground.AI.Guards.AgentGuardPipeline.CreateDisabled(),
-            Microsoft.Extensions.Options.Options.Create(new BasicRagAgentOptions()));
+            MafPlayground.AI.Guards.GuardProfileNames.Default);
         AgentSession session = await agent.Agent.CreateSessionAsync();
         List<string> updates = [];
 
@@ -108,7 +108,7 @@ public sealed class BasicRagAgentTests
             new CitationValidator(),
             repairService,
             MafPlayground.AI.Guards.AgentGuardPipeline.CreateDisabled(),
-            Microsoft.Extensions.Options.Options.Create(new BasicRagAgentOptions()));
+            MafPlayground.AI.Guards.GuardProfileNames.Default);
         AgentSession session = await agent.Agent.CreateSessionAsync();
 
         string response = (await agent.Agent.RunAsync(
@@ -150,7 +150,7 @@ public sealed class BasicRagAgentTests
             new CitationValidator(),
             repairService,
             MafPlayground.AI.Guards.AgentGuardPipeline.CreateDisabled(),
-            Microsoft.Extensions.Options.Options.Create(new BasicRagAgentOptions()));
+            MafPlayground.AI.Guards.GuardProfileNames.Default);
 
         string response = (await agent.Agent.RunAsync(
             "What is the secret launch code?")).Text;

@@ -3,6 +3,7 @@ using MafPlayground.AI;
 using MafPlayground.AI.Agents.BasicRagAgent;
 using MafPlayground.CLI.Execution;
 using MafPlayground.CLI.Extensions;
+using MafPlayground.CLI.Inspection;
 using MafPlayground.CLI.Helpers;
 using MafPlayground.AI.Guards;
 using MafPlayground.AI.Resilience;
@@ -62,23 +63,13 @@ public static class BasicRagAgentCommand
             logger.LogError("A chat model is required in provider:model format. Use --model or AI_MODEL");
             return 2;
         }
-        builder.Services.AddLocalUserContext();
-        builder.Services
-            .AddAICore(chatSelection)
-            .AddBasicRagAgent();
-        builder.Services.Configure<AIGuardOptions>(
-            builder.Configuration.GetSection(AIGuardOptions.ConfigurationSectionName));
-        builder.Services.Configure<BasicRagAgentOptions>(
-            builder.Configuration.GetSection(BasicRagAgentOptions.ConfigurationSectionName));
+        builder.Services.AddLocalRuntime(builder.Configuration, chatSelection);
         if (filterOverrides.Count > 0)
         {
             builder.Services.PostConfigure<BasicRagAgentOptions>(options =>
                 options.Retrieval.MetadataFilters =
                     new Dictionary<string, string>(filterOverrides.Values));
         }
-        builder.Services.Configure<AIResilienceOptions>(
-            builder.Configuration.GetSection(AIResilienceOptions.ConfigurationSectionName));
-        builder.Services.AddConfiguredAIProviders(builder.Configuration);
         try
         {
             builder.Services.AddConfiguredRetrieval(builder.Configuration);
@@ -97,10 +88,10 @@ public static class BasicRagAgentCommand
             await host.StartAsync(cancellationToken);
             try
             {
-                BasicRagAgent ragAgent = host.Services.GetRequiredService<BasicRagAgent>();
+                await using AsyncServiceScope scope = host.Services.CreateAsyncScope();
                 InteractiveAgentConsole console = host.Services.GetRequiredService<InteractiveAgentConsole>();
                 return await console.RunAsync(
-                    ragAgent.Agent,
+                    LocalEntityCatalog.GetAgent(scope.ServiceProvider, "basic-rag-agent"),
                     chatSelection,
                     commandOptions.Prompt,
                     commandOptions.Watch,

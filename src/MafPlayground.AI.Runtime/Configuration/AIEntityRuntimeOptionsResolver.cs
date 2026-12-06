@@ -23,8 +23,7 @@ internal sealed class AIEntityRuntimeOptionsResolver(
                 $"AI entity '{entityId}' requires a model in provider:model format.");
         }
 
-        string guardProfile = profile.GuardProfile ?? entity?.GuardProfile ?? configuration.Defaults.GuardProfile ??
-            MafPlayground.AI.Guards.GuardProfileNames.Default;
+        string guardProfile = profile.GuardProfile ?? ResolveConfiguredGuardProfile(configuration, entity);
         TimeSpan timeout = profile.ModelCallTimeout ?? entity?.ModelCallTimeout ?? configuration.Defaults.ModelCallTimeout ??
             legacyResilience.Value.ModelCallTimeout;
         if (string.IsNullOrWhiteSpace(guardProfile) || timeout <= TimeSpan.Zero)
@@ -35,4 +34,18 @@ internal sealed class AIEntityRuntimeOptionsResolver(
 
         return new ResolvedAIEntityRuntimeOptions(selection, guardProfile, timeout);
     }
+
+    public string ResolveGuardProfile(string entityId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(entityId);
+        AIRuntimeOptions configuration = options.Value;
+        _ = configuration.Entities.TryGetValue(entityId, out AIEntityRuntimeOptions? entity);
+        string guardProfile = ResolveConfiguredGuardProfile(configuration, entity);
+        return string.IsNullOrWhiteSpace(guardProfile)
+            ? throw new InvalidOperationException($"AI entity '{entityId}' has an invalid guard profile.")
+            : guardProfile;
+    }
+
+    private static string ResolveConfiguredGuardProfile(AIRuntimeOptions configuration, AIEntityRuntimeOptions? entity) =>
+        entity?.GuardProfile ?? configuration.Defaults.GuardProfile ?? MafPlayground.AI.Guards.GuardProfileNames.Default;
 }

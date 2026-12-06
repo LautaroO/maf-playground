@@ -1,9 +1,13 @@
 using System.Diagnostics;
+using MafPlayground.AI.Guards;
 using MafPlayground.AI;
 using MafPlayground.AI.Agents.BasicRagAgent;
+using MafPlayground.AI.Runtime.Providers;
 using MafPlayground.AI.Workflows.Translation;
 using MafPlayground.Providers.Ollama;
 using MafPlayground.Retrieval;
+using MafPlayground.Tests;
+using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -21,16 +25,16 @@ public sealed class AgentEvaluationTests(ITestOutputHelper output)
         services.AddOllamaProvider(OllamaProviderContractTests.CreateConfiguration());
         services.AddSingleton<IKnowledgeSearchFactory>(new EvaluationSearchFactory());
         services
-            .AddAICore(OllamaProviderContractTests.GetOllamaSelection())
-            .AddBasicRagAgent();
+            .AddTestAIRuntime(OllamaProviderContractTests.GetOllamaSelection().ToString())
+            .AddBasicRagAgentEntity();
         using ServiceProvider provider = services.BuildServiceProvider();
-        BasicRagAgent agent = provider.GetRequiredService<BasicRagAgent>();
+        AIAgent agent = provider.GetRequiredService<IBasicRagAgentSource>().Agent;
         using CancellationTokenSource timeout = new(TimeSpan.FromMinutes(3));
 
-        string supported = (await agent.Agent.RunAsync(
+        string supported = (await agent.RunAsync(
             "How long does a password-reset link remain valid?",
             cancellationToken: timeout.Token)).Text;
-        string unsupported = (await agent.Agent.RunAsync(
+        string unsupported = (await agent.RunAsync(
             "What is the launch code for the Mars office?",
             cancellationToken: timeout.Token)).Text;
 
@@ -45,16 +49,15 @@ public sealed class AgentEvaluationTests(ITestOutputHelper output)
         ServiceCollection services = new();
         services.AddOllamaProvider(OllamaProviderContractTests.CreateConfiguration());
         services
-            .AddAICore(OllamaProviderContractTests.GetOllamaSelection())
-            .AddTranslationWorkflow();
+            .AddTestAIRuntime(OllamaProviderContractTests.GetOllamaSelection().ToString())
+            .AddTranslationWorkflowEntity();
         services.Configure<TranslationWorkflowOptions>(options =>
         {
             options.SupportedTargetLanguages = ["es", "fr"];
             options.MaxTranslationRetries = 1;
         });
         using ServiceProvider provider = services.BuildServiceProvider();
-        TranslationWorkflowRunner runner = provider
-            .GetRequiredService<TranslationWorkflowRunner>();
+        TranslationWorkflowRunner runner = new(provider.GetRequiredService<TranslationWorkflowFactory>(), GuardProfileNames.Default);
         using CancellationTokenSource timeout = new(TimeSpan.FromMinutes(3));
 
         TranslationWorkflowResult result = await runner.RunAsync(
@@ -75,20 +78,21 @@ public sealed class AgentEvaluationTests(ITestOutputHelper output)
     {
         ServiceCollection services = new();
         services.AddOllamaProvider(OllamaProviderContractTests.CreateConfiguration());
-        services.AddAICore(OllamaProviderContractTests.GetOllamaSelection());
         services.AddSingleton<ITranslationModel>(provider =>
             new ForcedRepairTranslationModel(
-                new ChatClientTranslationModel(provider.GetRequiredService<IChatClient>()),
+                new ChatClientTranslationModel(provider.GetRequiredService<IAIChatClientFactory>()
+                    .Create("translation-workflow")),
                 output));
-        services.AddTranslationWorkflow();
+        services
+            .AddTestAIRuntime(OllamaProviderContractTests.GetOllamaSelection().ToString())
+            .AddTranslationWorkflowEntity();
         services.Configure<TranslationWorkflowOptions>(options =>
         {
             options.SupportedTargetLanguages = ["es", "fr", "pt-BR"];
             options.MaxTranslationRetries = 1;
         });
         using ServiceProvider provider = services.BuildServiceProvider();
-        TranslationWorkflowRunner runner = provider
-            .GetRequiredService<TranslationWorkflowRunner>();
+        TranslationWorkflowRunner runner = new(provider.GetRequiredService<TranslationWorkflowFactory>(), GuardProfileNames.Default);
         using CancellationTokenSource timeout = new(TimeSpan.FromMinutes(5));
         const string source =
             "Your order 247 is ready for pickup at 18:30.";

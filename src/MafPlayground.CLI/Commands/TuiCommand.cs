@@ -2,6 +2,7 @@ using System.CommandLine;
 using System.Diagnostics;
 using System.Text.Json;
 using MafPlayground.AI;
+using MafPlayground.AI.Runtime.Workflows;
 using MafPlayground.CLI.Extensions;
 using MafPlayground.CLI.Inspection;
 using MafPlayground.CLI.Tui;
@@ -103,7 +104,7 @@ internal sealed class TuiCommand : ICliCommand
         builder.Logging.ClearProviders();
         if (!AIModelSelection.TryParse(model ?? builder.Configuration["AI_MODEL"], out var selection))
             throw new ArgumentException("Set AI_MODEL or pass --model provider:model to execute.");
-        builder.Services.AddLocalRuntime(builder.Configuration, selection, entity.RequiresRetrieval);
+        builder.Services.AddLocalRuntime(builder.Configuration, selection);
         if (entity.RequiresRetrieval) builder.Services.AddConfiguredRetrieval(builder.Configuration);
         builder.Services.AddMafPlaygroundObservability(builder.Configuration);
         using var host = builder.Build();
@@ -111,10 +112,12 @@ internal sealed class TuiCommand : ICliCommand
         try
         {
             await using var scope = host.Services.CreateAsyncScope();
-            if (entity.StreamWorkflow is not null)
+            if (entity.Kind == LocalEntityKind.Workflow)
             {
+                var source = LocalEntityCatalog.GetWorkflowSource(scope.ServiceProvider, entity.Id) as IMafWorkflowStreamSource
+                    ?? throw new InvalidOperationException($"Entity '{entity.Id}' does not support local workflow streaming.");
                 bool terminalEventSeen = false;
-                await foreach (var item in entity.StreamWorkflow(scope.ServiceProvider, input, token))
+                await foreach (var item in source.RunStreamingAsync(input, token))
                 {
                     long timestamp = Stopwatch.GetTimestamp();
                     publish(run => run.Apply(item, timestamp));
@@ -128,16 +131,10 @@ internal sealed class TuiCommand : ICliCommand
                 return;
             }
 
-            string prompt = input switch
-            {
-                AI.Agents.BasicAgent.BasicAgentRequest request => request.Message,
-                string value => value,
-                _ => throw new ArgumentException("Unsupported agent input."),
-            };
-            ArgumentException.ThrowIfNullOrWhiteSpace(prompt);
+            string prompt = AgentPrompt.Read(json);
             long startedAt = Stopwatch.GetTimestamp();
             publish(run => run.Begin(entity.Id, input, startedAt));
-            var agent = InspectorToolCapture.Attach(entity.CreateAgent!(scope.ServiceProvider), publish);
+            var agent = InspectorToolCapture.Attach(LocalEntityCatalog.GetAgent(scope.ServiceProvider, entity.Id), publish);
             try
             {
                 var response = await agent.RunAsync(prompt, cancellationToken: token);

@@ -4,6 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Diagnostics.Metrics;
 using MafPlayground.AI;
 using MafPlayground.AI.Agents.BasicAgent;
+using MafPlayground.AI.Runtime.Providers;
 using MafPlayground.Observability;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
@@ -65,7 +66,7 @@ public sealed class ObservabilityServiceExtensionsTests
         ServiceCollection services = new();
         services.AddSingleton<IChatClientProvider>(new FakeProvider(innerClient));
         services.AddSingleton<IModelPricingSource>(new FakePricingSource());
-        services.AddAIServices(AIModelSelection.Parse("fake:model:v1"));
+        services.AddTestAIRuntime("fake:model:v1").AddBasicAgentEntity();
         services.AddMafPlaygroundObservability(configuration);
 
         double? observedCost = null;
@@ -87,7 +88,7 @@ public sealed class ObservabilityServiceExtensionsTests
         meterListener.Start();
 
         using ServiceProvider provider = services.BuildServiceProvider();
-        IChatClient chatClient = provider.GetRequiredService<IChatClient>();
+        IChatClient chatClient = provider.GetRequiredService<IAIChatClientFactory>().Create("cost-test");
         using Activity activity = new Activity("cost-test").Start();
 
         if (streaming)
@@ -117,7 +118,7 @@ public sealed class ObservabilityServiceExtensionsTests
         ServiceCollection services = new();
         services.AddSingleton<IChatClientProvider>(new FakeProvider(new FakeChatClient("response")));
         services.AddSingleton<IModelPricingSource>(new FakePricingSource());
-        services.AddAIServices(AIModelSelection.Parse("fake:model:v1"));
+        services.AddTestAIRuntime("fake:model:v1").AddBasicAgentEntity();
         services.AddMafPlaygroundObservability(configuration);
 
         int measurementCount = 0;
@@ -142,7 +143,7 @@ public sealed class ObservabilityServiceExtensionsTests
         meterListener.Start();
 
         using ServiceProvider provider = services.BuildServiceProvider();
-        await provider.GetRequiredService<IChatClient>()
+        await provider.GetRequiredService<IAIChatClientFactory>().Create("cost-test")
             .GetResponseAsync([new ChatMessage(ChatRole.User, "hello")]);
 
         Assert.Equal(0, measurementCount);
@@ -174,14 +175,14 @@ public sealed class ObservabilityServiceExtensionsTests
             [
                 new KeyValuePair<string, string>(UserContextKeys.TimeZone, "UTC"),
             ])));
-        services.AddAIServices(AIModelSelection.Parse("fake:model:v1"));
+        services.AddTestAIRuntime("fake:model:v1").AddBasicAgentEntity();
         services.AddMafPlaygroundObservability(CreateCostConfiguration());
 
         using ServiceProvider provider = services.BuildServiceProvider();
         using Activity invocationScope = new Activity(
             nameof(CostTracking_AttachesEstimateToMafModelCallSpan)).Start();
         ActivityTraceId invocationTraceId = invocationScope.TraceId;
-        await provider.GetRequiredService<BasicAgent>().Agent.RunAsync("hello");
+        await provider.GetRequiredService<IBasicAgentSource>().Agent.RunAsync("hello");
 
         Activity costActivity = Assert.Single(
             stoppedActivities,

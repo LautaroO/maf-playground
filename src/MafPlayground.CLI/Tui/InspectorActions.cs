@@ -148,7 +148,7 @@ internal sealed partial class InspectorScreen
         var entity = LocalEntityCatalog.All.FirstOrDefault(d => d.Id == capture.Entity)
             ?? new LocalEntityDescriptor(capture.Entity,
                 capture.Nodes.Length > capture.Tools.Length + 1 ? LocalEntityKind.Workflow : LocalEntityKind.Agent,
-                "Archived entity", typeof(JsonElement), new { });
+                "Archived entity", typeof(JsonElement), new { }, IsArchived: true);
         var graph = capture.Graph();
         var run = InspectorRun.Restore(capture);
         _entity = entity;

@@ -1,9 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
-using MafPlayground.AI.Agents.BasicAgent;
 using MafPlayground.AI;
-using MafPlayground.AI.Tools;
 using MafPlayground.Observability;
 using MafPlayground.CLI;
 using MafPlayground.CLI.Execution;
@@ -20,7 +18,7 @@ public sealed class InteractiveAgentConsoleTests
     public async Task RunAsync_WithPrompt_StreamsResponseAndExits()
     {
         using FakeChatClient chatClient = new("streamed response");
-        BasicAgent basicAgent = CreateBasicAgent(chatClient);
+        using TestBasicAgent basicAgent = TestBasicAgent.Create(chatClient);
         StringWriter output = new();
         StringWriter error = new();
         InteractiveAgentConsole console = new(new StringReader(string.Empty), output, error);
@@ -36,7 +34,7 @@ public sealed class InteractiveAgentConsoleTests
     public async Task RunAsync_WithWatch_EmitsLifecycleWithoutPromptContent()
     {
         using FakeChatClient chatClient = new("streamed response");
-        BasicAgent basicAgent = CreateBasicAgent(chatClient);
+        using TestBasicAgent basicAgent = TestBasicAgent.Create(chatClient);
         StringWriter error = new();
         InteractiveAgentConsole console = new(
             new StringReader(string.Empty),
@@ -61,7 +59,7 @@ public sealed class InteractiveAgentConsoleTests
     public async Task RunAsync_InteractiveMode_ReusesConversationSession()
     {
         using FakeChatClient chatClient = new("answer");
-        BasicAgent basicAgent = CreateBasicAgent(chatClient);
+        using TestBasicAgent basicAgent = TestBasicAgent.Create(chatClient);
         StringWriter output = new();
         InteractiveAgentConsole console = new(
             new StringReader("first\nsecond\n/exit\n"),
@@ -95,7 +93,7 @@ public sealed class InteractiveAgentConsoleTests
         ActivitySource.AddActivityListener(listener);
 
         using FakeChatClient chatClient = new("answer");
-        BasicAgent basicAgent = CreateBasicAgent(chatClient);
+        using TestBasicAgent basicAgent = TestBasicAgent.Create(chatClient);
         InteractiveAgentConsole console = new(
             new StringReader(string.Empty),
             new StringWriter(),
@@ -125,7 +123,7 @@ public sealed class InteractiveAgentConsoleTests
         using HarnessTelemetryCapture telemetry = new(modelSelection.Model);
         using FailingChatClient chatClient = new(
             new InvalidOperationException("Sensitive provider details."));
-        BasicAgent basicAgent = CreateBasicAgent(chatClient);
+        using TestBasicAgent basicAgent = TestBasicAgent.Create(chatClient);
         StringWriter error = new();
         InteractiveAgentConsole console = new(
             new StringReader(string.Empty),
@@ -163,7 +161,7 @@ public sealed class InteractiveAgentConsoleTests
         AIModelSelection modelSelection = AIModelSelection.Parse("test:timeout-model");
         using HarnessTelemetryCapture telemetry = new(modelSelection.Model);
         using FailingChatClient chatClient = new(waitForCancellation: true);
-        BasicAgent basicAgent = CreateBasicAgent(chatClient);
+        using TestBasicAgent basicAgent = TestBasicAgent.Create(chatClient);
         InteractiveAgentConsole console = new(
             new StringReader(string.Empty),
             new StringWriter(),
@@ -210,21 +208,6 @@ public sealed class InteractiveAgentConsoleTests
             Assert.Contains(measurement.Tags, tag =>
                 tag.Key == AITelemetry.ErrorTypeTag && Equals(tag.Value, errorType));
         });
-    }
-
-    private static BasicAgent CreateBasicAgent(IChatClient chatClient)
-    {
-        CurrentDateTimeTool currentDateTimeTool = new(TimeProvider.System);
-        FakeUserContextAccessor accessor = new(new UserContext(
-        [
-            new KeyValuePair<string, string>(UserContextKeys.TimeZone, "UTC"),
-        ]));
-        return new BasicAgent(
-            chatClient,
-            currentDateTimeTool,
-            new UserContextProvider(accessor),
-            MafPlayground.AI.Guards.AgentGuardPipeline.CreateDisabled(),
-            Microsoft.Extensions.Options.Options.Create(new BasicAgentOptions()));
     }
 
     private sealed record MetricMeasurement(

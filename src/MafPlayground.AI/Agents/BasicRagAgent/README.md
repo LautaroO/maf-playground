@@ -215,7 +215,6 @@ chat model.
     "Agents": {
       "BasicRag": {
         "KnowledgeBase": "Help",
-        "GuardProfile": "Default",
         "Retrieval": {
           "TopK": 5,
           "MinimumSimilarity": 0.65,
@@ -228,6 +227,10 @@ chat model.
   }
 }
 ```
+
+The entity's guard profile, chat model, and timeout come from `AI:Defaults` or
+`AI:Entities:basic-rag-agent`; the agent section supplies its knowledge base and
+retrieval policy.
 
 Unknown knowledge bases, invalid chunk/search values, incompatible embedding
 identities on a shared collection, and dimensions unsupported by the selected

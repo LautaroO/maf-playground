@@ -182,14 +182,23 @@ Sessions and run history follow the selected server's lifetime and retention lim
 
 ## Composition
 
-Commands build only the services they need. Common registrations are:
+Every local host (`agent`, `workflow`, `tui`, `cases`, `devui`, and `serve`)
+composes the same runtime registry through `AddLocalRuntime`, which binds
+`AI:Defaults`, `AI:Entities:{id}`, guards, the sample entity registrations,
+in-memory sessions, and the configured provider adapters. `--model` overrides
+`AI:Defaults:Model`. Commands resolve native agents and workflows from the
+registered entity sources, never from a separate host-built agent:
 
 ```csharp
-services.AddAIServices(modelSelection);
-services.AddConfiguredAIProviders(configuration);
-services.AddConfiguredRetrieval(configuration);
+services.AddLocalRuntime(configuration, modelSelection);
+services.AddConfiguredRetrieval(configuration); // RAG and help entities only
 services.AddMafPlaygroundObservability(configuration);
 ```
+
+`inspect`, the TUI catalog, and DevUI derive entity identity, description,
+input contract, and example from the same registrations. Agent entities accept
+`{ "message": "..." }`; the workflow graph comes from the registered workflow
+source without selecting a model.
 
 The chat model selector uses `provider:model`; for example,
 `google:gemini-3.6-flash` or `ollama:llama3.1:8b`. Each configured knowledge base
@@ -229,8 +238,8 @@ multilingual `google:gemini-embedding-2` embeddings in the dedicated
 `repository-help-multilingual-v1` collection and therefore requires
 `GEMINI_API_KEY`; the selected chat model remains independent.
 
-The command is a concrete host for the reusable `HelpAgent` in
-`MafPlayground.AI`. This project supplies repository-specific instructions and a
+The command is a concrete host for the reusable `repository-help-agent` entity in
+`MafPlayground.AI.Samples`. This project supplies repository-specific instructions and a
 `System.CommandLine` implementation of `IHelpCapabilityCatalog`; another CLI,
 web UI, or product domain can supply its own definition and catalog. The catalog
 tools return help evidence only and never execute the described capability. The

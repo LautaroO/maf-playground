@@ -6,6 +6,7 @@ using MafPlayground.AI;
 using MafPlayground.AI.Agents.BasicAgent;
 using MafPlayground.AI.Guards;
 using MafPlayground.AI.Guards.Content;
+using MafPlayground.AI.Runtime.Configuration;
 using MafPlayground.AI.Tools;
 using MafPlayground.CLI.Tui;
 using Microsoft.Extensions.AI;
@@ -20,7 +21,7 @@ public sealed class BasicAgentTests
     public async Task Agent_UsesInjectedChatClient()
     {
         using FakeChatClient chatClient = new("Hello from the fake model.");
-        BasicAgent basicAgent = CreateBasicAgent(chatClient);
+        using TestBasicAgent basicAgent = TestBasicAgent.Create(chatClient);
 
         string response = (await basicAgent.Agent.RunAsync("Hello")).Text;
 
@@ -35,7 +36,7 @@ public sealed class BasicAgentTests
         services.AddSingleton<IChatClientProvider>(new FakeProvider(chatClient));
         services.AddSingleton<IUserContextAccessor>(
             new FakeUserContextAccessor(new UserContext([])));
-        services.AddAIServices(AIModelSelection.Parse("fake:pii"));
+        services.AddTestAIRuntime("fake:pii").AddBasicAgentEntity();
         services.Configure<AIGuardOptions>(options =>
             options.Profiles = new Dictionary<string, GuardProfileOptions>
             {
@@ -49,11 +50,11 @@ public sealed class BasicAgentTests
                     },
                 },
             });
-        services.Configure<BasicAgentOptions>(options => options.GuardProfile = "pii");
+        services.Configure<AIRuntimeOptions>(options => options.Defaults.GuardProfile = "pii");
         using ServiceProvider provider = services.BuildServiceProvider();
         Assert.True(provider.GetRequiredService<GuardProfileResolver>()
             .Resolve("pii").Content.Enabled);
-        BasicAgent agent = provider.GetRequiredService<BasicAgent>();
+        IBasicAgentSource agent = provider.GetRequiredService<IBasicAgentSource>();
 
         string response = (await agent.Agent.RunAsync(
             "My email is customer@example.com.")).Text;
@@ -75,7 +76,7 @@ public sealed class BasicAgentTests
         services.AddSingleton<TimeProvider>(timeProvider);
         services.AddSingleton<IUserContextAccessor>(
             new FakeUserContextAccessor(new UserContext([])));
-        services.AddAIServices(AIModelSelection.Parse("fake:tools"));
+        services.AddTestAIRuntime("fake:tools").AddBasicAgentEntity();
         services.Configure<AIGuardOptions>(options =>
             options.Profiles = new Dictionary<string, GuardProfileOptions>
             {
@@ -92,13 +93,13 @@ public sealed class BasicAgentTests
                     },
                 },
             });
-        services.Configure<BasicAgentOptions>(options =>
-            options.GuardProfile = "tool-budget");
+        services.Configure<AIRuntimeOptions>(options =>
+            options.Defaults.GuardProfile = "tool-budget");
         using ServiceProvider provider = services.BuildServiceProvider();
 
         Exception? exception = await Record.ExceptionAsync(async () =>
         {
-            var agent = provider.GetRequiredService<BasicAgent>().Agent;
+            var agent = provider.GetRequiredService<IBasicAgentSource>().Agent;
             if (streaming)
             {
                 await foreach (var update in agent.RunStreamingAsync("Run both time lookups.")) { }
@@ -126,7 +127,7 @@ public sealed class BasicAgentTests
         ActivitySource.AddActivityListener(listener);
 
         using FakeChatClient chatClient = new("response content must not be captured");
-        BasicAgent basicAgent = CreateBasicAgent(chatClient);
+        using TestBasicAgent basicAgent = TestBasicAgent.Create(chatClient);
 
         await basicAgent.Agent.RunAsync("prompt content must not be captured");
 
@@ -142,7 +143,7 @@ public sealed class BasicAgentTests
     public async Task Agent_ProvidesCurrentDateTimeToolToModel()
     {
         using FakeChatClient chatClient = new("response");
-        BasicAgent basicAgent = CreateBasicAgent(chatClient);
+        using TestBasicAgent basicAgent = TestBasicAgent.Create(chatClient);
 
         await basicAgent.Agent.RunAsync("What time is it?");
 
@@ -156,7 +157,7 @@ public sealed class BasicAgentTests
     public async Task Agent_InjectsTrustedUserContextForEachRun()
     {
         using FakeChatClient chatClient = new("response");
-        BasicAgent basicAgent = CreateBasicAgent(chatClient, "America/Argentina/Buenos_Aires");
+        using TestBasicAgent basicAgent = TestBasicAgent.Create(chatClient, "America/Argentina/Buenos_Aires");
 
         await basicAgent.Agent.RunAsync("What is my local time?");
 
@@ -213,7 +214,7 @@ public sealed class BasicAgentTests
 
         using FailingChatClient chatClient = new(
             new InvalidOperationException("Sensitive provider details."));
-        BasicAgent basicAgent = CreateBasicAgent(chatClient);
+        using TestBasicAgent basicAgent = TestBasicAgent.Create(chatClient);
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await basicAgent.Agent.RunAsync("private prompt"));
@@ -258,7 +259,7 @@ public sealed class BasicAgentTests
         ActivitySource.AddActivityListener(listener);
 
         using TimeZoneToolCallingChatClient chatClient = new("not-a-time-zone");
-        BasicAgent basicAgent = CreateBasicAgent(chatClient);
+        using TestBasicAgent basicAgent = TestBasicAgent.Create(chatClient);
 
         string response = (await basicAgent.Agent.RunAsync("What time is it?")).Text;
 
@@ -287,7 +288,8 @@ public sealed class BasicAgentTests
         var inspection = new InspectorRun();
         string tool = "tool/" + CurrentDateTimeTool.FunctionName;
         List<bool> active = [];
-        var agent = InspectorToolCapture.Attach(CreateBasicAgent(chatClient).Agent, update =>
+        using TestBasicAgent basicAgent = TestBasicAgent.Create(chatClient);
+        var agent = InspectorToolCapture.Attach(basicAgent.Agent, update =>
         {
             update(inspection);
             active.Add(inspection.IsActive(tool));
@@ -304,24 +306,6 @@ public sealed class BasicAgentTests
         Assert.Contains(zone, fails ? attempt.Error : attempt.Output);
         Assert.NotNull(attempt.Duration);
         Assert.Equal((tool, 0), inspection.EventTarget(1));
-    }
-
-    private static BasicAgent CreateBasicAgent(
-        IChatClient chatClient,
-        string timeZoneId = "UTC")
-    {
-        CurrentDateTimeTool currentDateTimeTool = new(TimeProvider.System);
-        FakeUserContextAccessor accessor = new(new UserContext(
-        [
-            new KeyValuePair<string, string>(UserContextKeys.TimeZone, timeZoneId),
-        ]));
-        UserContextProvider userContextProvider = new(accessor);
-        return new BasicAgent(
-            chatClient,
-            currentDateTimeTool,
-            userContextProvider,
-            AgentGuardPipeline.CreateDisabled(),
-            Options.Create(new BasicAgentOptions()));
     }
 
     private sealed class TimeZoneToolCallingChatClient(string zone) : IChatClient

@@ -3,8 +3,9 @@ using System.Text.Json;
 using MafPlayground.AI;
 using MafPlayground.CLI.Execution;
 using MafPlayground.CLI.Extensions;
-using MafPlayground.AI.Resilience;
-using MafPlayground.AI.Guards;
+using MafPlayground.CLI.Inspection;
+using MafPlayground.AI.Abstractions;
+using MafPlayground.AI.Runtime.Workflows;
 using MafPlayground.AI.Workflows.Translation;
 using MafPlayground.Observability;
 using Microsoft.Extensions.Configuration;
@@ -17,6 +18,8 @@ namespace MafPlayground.CLI.Commands;
 
 public static class TranslateWorkflowCommand
 {
+    private const string EntityId = "translation-workflow";
+
     public static Command Create(
         Func<TranslateWorkflowCommandOptions, CancellationToken, Task<int>>? runAsync = null)
     {
@@ -84,16 +87,7 @@ public static class TranslateWorkflowCommand
             commandOptions.Text ?? string.Empty,
             languages);
 
-        builder.Services
-            .AddAICore(modelSelection)
-            .AddTranslationWorkflow();
-        builder.Services.Configure<AIGuardOptions>(
-            configuration.GetSection(AIGuardOptions.ConfigurationSectionName));
-        builder.Services.Configure<AIResilienceOptions>(
-            configuration.GetSection(AIResilienceOptions.ConfigurationSectionName));
-        builder.Services.Configure<TranslationWorkflowOptions>(
-            configuration.GetSection("AI:Workflows:Translation"));
-        builder.Services.AddConfiguredAIProviders(configuration);
+        builder.Services.AddLocalRuntime(configuration, modelSelection);
         builder.Services.AddMafPlaygroundObservability(configuration);
 
         try
@@ -105,11 +99,15 @@ public static class TranslateWorkflowCommand
                 await host.StartAsync(cancellationToken);
                 hostStarted = true;
 
-                TranslationWorkflowRunner runner =
-                    host.Services.GetRequiredService<TranslationWorkflowRunner>();
+                await using AsyncServiceScope scope = host.Services.CreateAsyncScope();
                 TranslationWorkflowResult result = commandOptions.Watch
-                    ? await RunWithEventsAsync(runner, request, cancellationToken)
-                    : await runner.RunAsync(request, cancellationToken);
+                    ? await RunWithEventsAsync(scope.ServiceProvider, request, cancellationToken)
+                    : await scope.ServiceProvider.GetRequiredService<IAIEntityRegistry>()
+                        .Resolve<TranslationWorkflowRequest, TranslationWorkflowResult>(EntityId)
+                        .ExecuteAsync(
+                            request,
+                            AIExecutionContext.Create(new AICallerContext("local-cli")),
+                            cancellationToken);
                 Console.WriteLine(JsonSerializer.Serialize(
                     result,
                     new JsonSerializerOptions(JsonSerializerDefaults.Web)
@@ -148,15 +146,18 @@ public static class TranslateWorkflowCommand
     }
 
     private static async Task<TranslationWorkflowResult> RunWithEventsAsync(
-        TranslationWorkflowRunner runner,
+        IServiceProvider scopedServices,
         TranslationWorkflowRequest request,
         CancellationToken cancellationToken)
     {
+        IMafWorkflowStreamSource source =
+            LocalEntityCatalog.GetWorkflowSource(scopedServices, EntityId) as IMafWorkflowStreamSource
+            ?? throw new InvalidOperationException($"Entity '{EntityId}' does not support workflow streaming.");
         WorkflowExecutionConsole executionConsole = new(Console.Error);
         TranslationWorkflowResult? result = null;
 
         await foreach (Microsoft.Agents.AI.Workflows.WorkflowEvent workflowEvent in
-                       runner.RunStreamingAsync(request, cancellationToken))
+                       source.RunStreamingAsync(request, cancellationToken))
         {
             await executionConsole.RenderAsync(workflowEvent, cancellationToken);
             if (workflowEvent is Microsoft.Agents.AI.Workflows.WorkflowOutputEvent output)

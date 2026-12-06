@@ -97,10 +97,11 @@ when ordering, fan-out, validation, and retry must be represented explicitly.
   for each invocation and is not long-term memory.
 - The tool keeps no mutable global state.
 
-The CLI composes `BasicAgent` directly. The reusable
-[`BasicAgentEntity`](../../../MafPlayground.AI.Samples/Agents/BasicAgent/BasicAgentEntity.cs)
-adds typed request/response contracts and optional stored sessions for entity
-hosts. Its HTTP sample uses development authentication and opt-in process-local
+Every host composes the registered
+[`BasicAgentEntity`](../../../MafPlayground.AI.Samples/Agents/BasicAgent/BasicAgentEntity.cs);
+the CLI resolves its native agent from the entity's registered source. The entity
+adds typed request/response contracts and optional stored sessions, and its guard
+profile comes from `AI:Defaults` or `AI:Entities:basic-agent`. Its HTTP sample uses development authentication and opt-in process-local
 session storage. These are separate hosting choices, not requirements of the
 clock tool. See the [runtime session limits](../../../MafPlayground.AI.Runtime/README.md).
 

@@ -1,3 +1,4 @@
+using MafPlayground.AI;
 using MafPlayground.AI.Workflows.Translation;
 using MafPlayground.AI.Runtime.Providers;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,7 +16,7 @@ public sealed class ChatClientTranslationModelTests
         RecordingClientFactory factory = new(chatClient);
         ServiceCollection services = new();
         services.AddSingleton<IAIChatClientFactory>(factory);
-        services.AddTranslationWorkflow();
+        services.ConfigureAIEntities().AddTranslationWorkflowEntity();
         using ServiceProvider provider = services.BuildServiceProvider();
         ITranslationModel model = provider.GetRequiredService<ITranslationModel>();
         TranslationDraftRequest draft = new("Hello", "es", null, null);

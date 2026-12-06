@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Diagnostics.Metrics;
 using System.Runtime.CompilerServices;
+using MafPlayground.AI.Guards;
 using MafPlayground.AI;
 using MafPlayground.AI.Agents.BasicAgent;
 using MafPlayground.AI.Tools;
@@ -31,8 +32,8 @@ public sealed class CostAggregationTests
         using ServiceProvider provider = CreateProvider(innerClient, model);
         using CostMeasurementCollector collector = new(model);
 
-        TranslationWorkflowResult result = await provider
-            .GetRequiredService<TranslationWorkflowRunner>()
+        TranslationWorkflowResult result = await new TranslationWorkflowRunner(
+                provider.GetRequiredService<TranslationWorkflowFactory>(), GuardProfileNames.Default)
             .RunAsync(new TranslationWorkflowRequest("Hello", ["es"]));
 
         Assert.True(Assert.Single(result.Translations).IsValid);
@@ -48,8 +49,8 @@ public sealed class CostAggregationTests
         using ServiceProvider provider = CreateProvider(innerClient, model);
         using CostMeasurementCollector collector = new(model);
 
-        TranslationWorkflowResult result = await provider
-            .GetRequiredService<TranslationWorkflowRunner>()
+        TranslationWorkflowResult result = await new TranslationWorkflowRunner(
+                provider.GetRequiredService<TranslationWorkflowFactory>(), GuardProfileNames.Default)
             .RunAsync(new TranslationWorkflowRequest("Hello", ["es", "fr"]));
 
         Assert.All(result.Translations, translation => Assert.True(translation.IsValid));
@@ -65,7 +66,7 @@ public sealed class CostAggregationTests
         using ServiceProvider provider = CreateProvider(innerClient, model);
         using CostMeasurementCollector collector = new(model);
 
-        string response = (await provider.GetRequiredService<BasicAgent>().Agent.RunAsync(
+        string response = (await provider.GetRequiredService<IBasicAgentSource>().Agent.RunAsync(
             "What date is it in UTC?")).Text;
 
         Assert.Equal("The tool call completed.", response);
@@ -84,7 +85,7 @@ public sealed class CostAggregationTests
             [
                 new KeyValuePair<string, string>(UserContextKeys.TimeZone, "UTC"),
             ])));
-        services.AddAIServices(AIModelSelection.Parse($"fake:{model}"));
+        services.AddTestAIRuntime($"fake:{model}").AddBasicAgentEntity().AddTranslationWorkflowEntity();
         services.AddMafPlaygroundObservability(CreateCostConfiguration());
         return services.BuildServiceProvider();
     }

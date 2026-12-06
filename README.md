@@ -68,7 +68,7 @@ flowchart TB
 | Trusted user data | `UserContextProvider` | `AIContextProvider` |
 | Current date/time | `CurrentDateTimeTool` | Deterministic tool/function |
 | RAG evidence | `RagContextProvider` | Configurable automatic retrieval plus a narrow search tool |
-| Repository and CLI help | `HelpAgent` | Reusable agentic-RAG help agent with conditional, read-only context tools |
+| Repository and CLI help | `HelpAgentFactory` and `repository-help-agent` entity | Reusable agentic-RAG help agent with conditional, read-only context tools |
 | Citation enforcement | Structured claims, `CitationValidator`, and stateless repair | Deterministic claim-to-evidence mapping with bounded repair |
 | Translation orchestration | Native translation graph | Workflow executors, typed messages, fan-out/fan-in edges |
 | Timeouts and cost | Chat-client decorators | Provider-neutral cross-cutting infrastructure |
@@ -252,7 +252,7 @@ dotnet run --project src/MafPlayground.CLI -- \
   agent repository-help --prompt "How do I run DevUI?"
 ```
 
-The reusable `HelpAgent` is configured by the CLI host with repository-specific
+The reusable help agent (`repository-help-agent`) is configured by the CLI host with repository-specific
 instructions, the `RepositoryHelp` knowledge base, and a live
 `System.CommandLine` capability catalog. Another host can supply a different
 definition and catalog without changing the agent implementation.

@@ -12,7 +12,6 @@ using MafPlayground.AI.Runtime.Providers;
 using MafPlayground.AI.Runtime.Registry;
 using MafPlayground.AI.Runtime.Sessions;
 using MafPlayground.AI.Runtime.Workflows;
-using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -45,22 +44,6 @@ public static class AIServiceExtensions
         services.AddOptions<AIGuardOptions>()
             .Bind(configuration.GetSection(AIGuardOptions.ConfigurationSectionName));
         return AddRuntimeServices(services);
-    }
-
-    public static IServiceCollection AddAICore(
-        this IServiceCollection services,
-        AIModelSelection modelSelection)
-    {
-        ArgumentNullException.ThrowIfNull(modelSelection);
-        services.AddOptions<AIRuntimeOptions>().Configure(options =>
-            options.Defaults.Model = modelSelection.ToString());
-        _ = AddRuntimeServices(services);
-
-        // Compatibility only for the deferred RAG/Help sample implementations.
-        services.TryAddSingleton<IChatClient>(provider => provider
-            .GetRequiredService<IAIChatClientFactory>()
-            .Create("legacy-samples"));
-        return services;
     }
 
     private static AIBuilder AddRuntimeServices(IServiceCollection services)

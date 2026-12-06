@@ -42,35 +42,37 @@ public sealed class StudioProfileIsolationTests
     [Fact]
     public async Task NativeDefaultSources_RemainUsableAtRootForDevUI()
     {
-        await using StudioExecutionFixture fixture = Create(new(), new(), services => services
-            .AddSingleton<IChatClient>(new StudioExecutionFixture.RecordingClient())
-            .AddBasicRagAgent()
-            .AddHelpAgent(new("host-help", "Host help", "Explain this host using its capabilities.")));
+        ProfileProvider clients = new();
+        clients.Clients["default"] = new();
+        await using StudioExecutionFixture fixture = Create(clients, new());
         await using var scope = fixture.Provider.CreateAsyncScope();
         foreach (string id in new[] { "basic-rag-agent", "repository-help-agent" })
         {
             var registration = scope.ServiceProvider.GetRequiredService<IAIEntityInspection>().GetRegistration(id);
             Assert.NotNull(registration.AgentSourceFactory!(fixture.Provider, new("host-default")).Agent);
         }
+        Assert.Equal(["default", "default"], clients.Created);
     }
 
     [Theory]
-    [InlineData("basic-rag-agent", "AddBasicRagAgent")]
-    [InlineData("repository-help-agent", "AddHelpAgent")]
-    public async Task UnboundGroundedSources_ReportMissingHostRegistrationExplicitly(string id, string registration)
+    [InlineData("basic-rag-agent")]
+    [InlineData("repository-help-agent")]
+    public async Task UnboundGroundedSources_UseTheEntityRuntimeOptionsWithoutAGlobalChatClient(string id)
     {
         ProfileProvider clients = new();
-        await using StudioExecutionFixture fixture = Create(clients, new());
+        clients.Clients["b"].Reply = (_, _) => Task.FromResult("""{"insufficientEvidence":true,"claims":[]}""");
+        await using StudioExecutionFixture fixture = Create(clients, new(), services =>
+            services.Configure<MafPlayground.AI.Runtime.Configuration.AIRuntimeOptions>(options =>
+                options.Entities[id] = new() { Model = "fake:b" }));
         Assert.Null(fixture.Provider.GetService<IChatClient>());
         await using var scope = fixture.Provider.CreateAsyncScope();
-        var inspection = scope.ServiceProvider.GetRequiredService<IAIEntityInspection>();
-        var source = inspection.GetAgentSource(id, new("host-default"));
-        InvalidOperationException nativeError = Assert.Throws<InvalidOperationException>(() => source!.Agent);
-        Assert.Contains(registration, nativeError.Message);
-        InvalidOperationException typedError = await Assert.ThrowsAsync<InvalidOperationException>(() => scope.ServiceProvider.GetRequiredService<IAIEntityInvoker>()
-            .InvokeAsync(id, JsonSerializer.SerializeToElement(new { message = "hello" }), AIExecutionContext.Create(new("tester")), default).AsTask());
-        Assert.Equal(nativeError.Message, typedError.Message);
-        Assert.Empty(clients.Created);
+
+        AIEntityInvocationResult result = await scope.ServiceProvider.GetRequiredService<IAIEntityInvoker>()
+            .InvokeAsync(id, JsonSerializer.SerializeToElement(new { message = "hello" }), AIExecutionContext.Create(new("tester")), default);
+
+        Assert.NotNull(result.Output);
+        Assert.Equal(["b"], clients.Created);
+        Assert.Single(clients.Clients["b"].Requests);
     }
 
     [Theory]

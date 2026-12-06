@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using MafPlayground.AI;
 using MafPlayground.AI.Resilience;
+using MafPlayground.AI.Runtime.Providers;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -17,12 +18,12 @@ public sealed class TimeoutChatClientDecoratorTests
     {
         ServiceCollection services = new();
         services.AddSingleton<IChatClientProvider>(new BlockingProvider());
-        services.AddAIServices(AIModelSelection.Parse("blocking:model"));
+        services.AddTestAIRuntime("blocking:model");
         services.Configure<AIResilienceOptions>(options =>
             options.ModelCallTimeout = TimeSpan.FromMilliseconds(25));
 
         using ServiceProvider provider = services.BuildServiceProvider();
-        IChatClient chatClient = provider.GetRequiredService<IChatClient>();
+        IChatClient chatClient = provider.GetRequiredService<IAIChatClientFactory>().Create("timeout-test");
 
         if (streaming)
         {

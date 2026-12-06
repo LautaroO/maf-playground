@@ -150,14 +150,15 @@ knowledge.
 ### Repository help agent
 
 `repository-help-agent` is the CLI host's concrete configuration of the reusable
-`HelpAgent`. The host supplies its identity and scope, the dedicated
+help agent entity. The host supplies its identity and scope, the dedicated
 `RepositoryHelp` knowledge base, and a live capability catalog built from
 `System.CommandLine`. Another UI or application domain can compose the same
 agent with a different definition, knowledge base, and catalog. It is instructed
 to answer in the user's language and preserves exact command and configuration
-names from evidence. `HelpAgentFactory` owns the MAF construction graph while
-`HelpAgent` only exposes the constructed `AIAgent`, allowing a host or test to
-replace the factory without changing conversational behavior.
+names from evidence. `HelpAgentFactory` owns the MAF construction graph; the
+registered entity builds it with the chat model, guard profile, and timeout
+resolved for `repository-help-agent`, so tests can construct the same agent
+directly without a host.
 The model decides whether a turn needs application context. Purely social turns,
 such as greetings and introductions, produce a bounded conversational response
 without retrieval. Before making application, repository, or CLI claims, the

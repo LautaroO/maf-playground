@@ -146,8 +146,9 @@ public sealed class InspectCommand : ICliCommand
 
         try
         {
-            Workflow workflow = descriptor.CreateWorkflowDiagram?.Invoke(builder.Configuration)
-                ?? throw new InvalidOperationException(
+            Workflow workflow = descriptor.Kind == LocalEntityKind.Workflow
+                ? LocalEntityCatalog.CreateWorkflowDiagram(builder.Configuration, descriptor.Id)
+                : throw new InvalidOperationException(
                     $"Entity '{descriptor.Id}' does not provide a workflow graph.");
             Console.WriteLine(WorkflowVisualizer.ToMermaidString(workflow));
             await Console.Out.FlushAsync(cancellationToken);

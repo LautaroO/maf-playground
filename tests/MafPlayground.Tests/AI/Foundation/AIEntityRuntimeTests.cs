@@ -232,6 +232,24 @@ public sealed class AIEntityRuntimeTests
     }
 
     [Fact]
+    public void RuntimeOptions_ResolveGuardProfileWithoutAModel()
+    {
+        ServiceCollection services = new();
+        services.AddAIRuntime(CreateConfiguration(new Dictionary<string, string?>
+        {
+            ["AI:Defaults:Model"] = null,
+            ["AI:Defaults:GuardProfile"] = "default-guard",
+            ["AI:Entities:custom-entity:GuardProfile"] = "custom-guard",
+        }));
+        using ServiceProvider provider = services.BuildServiceProvider();
+        IAIEntityRuntimeOptionsResolver options = provider.GetRequiredService<IAIEntityRuntimeOptionsResolver>();
+
+        Assert.Equal("custom-guard", options.ResolveGuardProfile("custom-entity"));
+        Assert.Equal("default-guard", options.ResolveGuardProfile("other-entity"));
+        Assert.Throws<InvalidOperationException>(() => options.Resolve("other-entity"));
+    }
+
+    [Fact]
     public async Task ChatClientFactory_TranslatesProviderFailures()
     {
         ServiceCollection services = new();

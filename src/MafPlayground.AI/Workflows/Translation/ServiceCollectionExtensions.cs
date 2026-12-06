@@ -1,12 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using MafPlayground.AI.Runtime.Configuration;
 using MafPlayground.AI.Runtime.Providers;
 
 namespace MafPlayground.AI.Workflows.Translation;
 
-public static class TranslationWorkflowServiceCollectionExtensions
+internal static class TranslationWorkflowServiceCollectionExtensions
 {
-    public static IServiceCollection AddTranslationWorkflow(this IServiceCollection services)
+    internal static IServiceCollection AddTranslationWorkflowServices(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -26,9 +27,6 @@ public static class TranslationWorkflowServiceCollectionExtensions
             .Validate(
                 options => options.SupportedTargetLanguages is { Length: > 0 },
                 "TranslationWorkflow:SupportedTargetLanguages must contain at least one language.")
-            .Validate(
-                options => !string.IsNullOrWhiteSpace(options.GuardProfile),
-                "Translation workflow requires a guard profile.")
             .ValidateOnStart();
         services.TryAddSingleton<ITranslationModel>(provider =>
             new DeferredTranslationModel(() => new ChatClientTranslationModel(
@@ -36,8 +34,9 @@ public static class TranslationWorkflowServiceCollectionExtensions
                     .Create("translation-workflow"))));
         services.TryAddSingleton<TranslationService>();
         services.TryAddSingleton<TranslationWorkflowFactory>();
-        services.TryAddSingleton<TranslationWorkflowRunner>();
-        services.TryAddSingleton<ITranslationWorkflowSource, TranslationWorkflowSource>();
+        services.TryAddSingleton<ITranslationWorkflowSource>(provider => new TranslationWorkflowSource(
+            provider.GetRequiredService<TranslationWorkflowFactory>(),
+            provider.GetRequiredService<IAIEntityRuntimeOptionsResolver>().ResolveGuardProfile("translation-workflow")));
         services.TryAddScoped<TranslationWorkflowEntity>();
         return services;
     }

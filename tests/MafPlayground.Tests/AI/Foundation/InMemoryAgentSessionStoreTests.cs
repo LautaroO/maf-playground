@@ -12,7 +12,7 @@ public sealed class InMemoryAgentSessionStoreTests
     public async Task Store_EnforcesOwnershipAndOptimisticConcurrency()
     {
         ServiceCollection services = new();
-        services.AddAICore(AIModelSelection.Parse("fake:model"));
+        services.AddTestAIRuntime("fake:model");
         services.AddInMemoryAgentSessions();
         using ServiceProvider provider = services.BuildServiceProvider();
         IAgentSessionStore store = provider.GetRequiredService<IAgentSessionStore>();
@@ -53,7 +53,7 @@ public sealed class InMemoryAgentSessionStoreTests
         ManualTimeProvider time = new(DateTimeOffset.Parse("2026-01-01T00:00:00Z"));
         ServiceCollection services = new();
         services.AddSingleton<TimeProvider>(time);
-        services.AddAICore(AIModelSelection.Parse("fake:model"));
+        services.AddTestAIRuntime("fake:model");
         services.AddInMemoryAgentSessions(options =>
             options.Retention = TimeSpan.FromMinutes(1));
         using ServiceProvider provider = services.BuildServiceProvider();

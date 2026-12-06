@@ -8,7 +8,8 @@ parallel fan-out/fan-in, deterministic validation, and bounded semantic retry.
 `AddMafPlaygroundSampleEntities` registers all four typed examples: Basic,
 Basic RAG, host Help, and Translation. RAG and Help expose `{ "message": "..." }`
 request schemas and `{ "text": "..." }` responses in the typed entity registry.
-Interactive CLI and native DevUI agent input remains conversational text.
+Interactive CLI and native DevUI agent input remains conversational text; the TUI
+and `inspect` use the registered `{ "message": "..." }` contract.
 
 Profile factories construct fresh agents, retrieval context, repair clients and
 translation services through neutral Runtime factories. RAG/Help repairs and
@@ -19,12 +20,13 @@ and `IHelpCapabilityCatalog`. Readiness callbacks report missing host dependenci
 without constructing agents or calling models. Repository-specific Help
 instructions and the command catalog remain in the CLI.
 
-Typed sample registration installs options, wrappers and profile factories without
-requiring legacy global model clients or grounded singleton services. Default
-CLI/DevUI source factories preserve the existing host-owned singleton agents;
-hosts explicitly register these with `AddBasicRagAgent` and `AddHelpAgent`.
-An unconfigured default source reports that missing registration when accessed;
-configured profile factories remain available independently of default sources.
+Sample registration is the only composition path: it installs options, default
+native sources, and profile factories without a global chat client. Default
+sources (`IBasicAgentSource`, `IBasicRagAgentSource`, `IHelpAgentSource`,
+`ITranslationWorkflowSource`) build lazily with the runtime options resolved for
+their entity ID and dispose the clients they own with the host. Profile factories
+build the same agents with a bound execution profile. Hosts register the Help
+definition with `AddHelpAgentDefinition`.
 The ASP.NET example explicitly registers only Basic and Translation. Typed profile
 runs use scope-owned clients and fresh native workflow executors. Translation
 registers its own classifier for accepted, partially rejected, and fully rejected

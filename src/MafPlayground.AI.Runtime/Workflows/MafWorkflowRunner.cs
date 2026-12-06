@@ -22,6 +22,15 @@ public interface IMafWorkflowSource
     Workflow CreateWorkflowForDevUI(string workflowName);
 }
 
+/// <summary>
+/// Optional capability of a workflow source for local inspection hosts: validates the entity's
+/// registered input contract and streams the native workflow events of one run.
+/// </summary>
+public interface IMafWorkflowStreamSource
+{
+    IAsyncEnumerable<WorkflowEvent> RunStreamingAsync(object input, CancellationToken cancellationToken);
+}
+
 internal sealed class MafWorkflowRunner : IMafWorkflowRunner
 {
     public async ValueTask<TOutput> RunAsync<TInput, TOutput>(

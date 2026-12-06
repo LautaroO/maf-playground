@@ -6,7 +6,7 @@ normal `dotnet test` runs never call a real model.
 
 ## Spike scope
 
-The first dataset evaluates the repository-configured `HelpAgent`. The spike intentionally uses
+The first dataset evaluates the repository-configured `repository-help-agent` entity. The spike intentionally uses
 fixed in-memory search results: this makes answer-generation regressions
 reproducible and prevents an embedding change, re-index, or PostgreSQL state from
 changing the test inputs.
@@ -29,7 +29,7 @@ fixture knowledge search ---> HelpAgent ---> response
 | --- | --- | --- |
 | `RepositoryHelpEvalDataset` | Deterministic code | Load and validate versioned cases. |
 | Fixture knowledge search | Retrieval test infrastructure | Supply stable ranked evidence without a database. |
-| Repository-configured `HelpAgent` | MAF `AIAgent` | System under evaluation; production behavior is not duplicated. |
+| Repository-configured `repository-help-agent` source | MAF `AIAgent` | System under evaluation; production behavior is not duplicated. |
 | `RepositoryHelpContractEvaluator` | Deterministic `IEvaluator` | Gate exact facts, citations, live CLI commands, and refusal behavior. |
 | MEAI quality evaluators | Bounded LLM judges | Record relevance, groundedness, and retrieval quality. |
 | Disk reporting | Test infrastructure | Cache judge responses and persist scenario history. |

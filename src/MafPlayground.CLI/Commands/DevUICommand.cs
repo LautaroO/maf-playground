@@ -1,8 +1,7 @@
 using System.CommandLine;
 using MafPlayground.AI;
-using MafPlayground.AI.Agents.BasicAgent;
-using MafPlayground.AI.Agents.BasicRagAgent;
-using MafPlayground.AI.Agents.HelpAgent;
+using MafPlayground.AI.Runtime;
+using MafPlayground.AI.Runtime.Registry;
 using MafPlayground.CLI.DevUI;
 using MafPlayground.CLI.Extensions;
 using MafPlayground.CLI.Inspection;
@@ -88,7 +87,7 @@ public sealed class DevUICommand : ICliCommand
         }
         builder.WebHost.UseUrls(url);
 
-        builder.Services.AddLocalRuntime(builder.Configuration, modelSelection);
+        AIBuilder entities = builder.Services.AddLocalRuntime(builder.Configuration, modelSelection);
         try
         {
             builder.Services.AddConfiguredRetrieval(builder.Configuration);
@@ -100,20 +99,21 @@ public sealed class DevUICommand : ICliCommand
         }
         builder.Services.AddMafPlaygroundObservability(builder.Configuration);
         builder.Services.AddDevUITracing();
-        foreach (LocalEntityDescriptor descriptor in LocalEntityCatalog.All)
+        foreach (AIEntityRegistrationInfo registration in entities.Registrations)
         {
-            if (descriptor.Kind == LocalEntityKind.Agent)
+            string entityId = registration.Descriptor.Id;
+            if (registration.AgentSourceFactory is { } agentSource)
             {
                 builder.AddAIAgent(
-                    descriptor.Id,
-                    (services, _) => descriptor.CreateAgent!(services));
+                    entityId,
+                    (services, _) => agentSource(services, LocalEntityCatalog.InspectionContext).Agent);
             }
-            else
+            else if (registration.WorkflowSourceFactory is { } workflowSource)
             {
                 builder.AddWorkflow(
-                    descriptor.Id,
-                    (services, workflowName) =>
-                        descriptor.CreateHostedWorkflow!(services, workflowName),
+                    entityId,
+                    (services, workflowName) => workflowSource(services, LocalEntityCatalog.InspectionContext)
+                        .CreateWorkflowForDevUI(workflowName),
                     ServiceLifetime.Transient);
             }
         }
@@ -125,9 +125,10 @@ public sealed class DevUICommand : ICliCommand
         {
             await using WebApplication app = builder.Build();
 
-            _ = app.Services.GetRequiredService<BasicAgent>();
-            _ = app.Services.GetRequiredService<BasicRagAgent>();
-            _ = app.Services.GetRequiredService<HelpAgent>();
+            foreach (AIEntityRegistrationInfo registration in entities.Registrations)
+            {
+                _ = registration.AgentSourceFactory?.Invoke(app.Services, LocalEntityCatalog.InspectionContext).Agent;
+            }
 
             app.UseDevUITracing();
             app.MapOpenAIResponses();

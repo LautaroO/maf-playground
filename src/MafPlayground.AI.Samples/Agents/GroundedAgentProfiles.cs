@@ -4,7 +4,6 @@ using MafPlayground.AI.Guards;
 using MafPlayground.AI.Guards.Content;
 using MafPlayground.AI.Observability;
 using MafPlayground.AI.Runtime.Configuration;
-using MafPlayground.AI.Runtime.Registry;
 using MafPlayground.AI.Runtime.Providers;
 using MafPlayground.Retrieval;
 using Microsoft.Agents.AI;
@@ -16,12 +15,12 @@ namespace MafPlayground.AI.Agents;
 
 internal static class GroundedAgentProfiles
 {
-    internal static AIAgent CreateRag(IServiceProvider services, AIEntityConstructionContext context)
+    internal static AIAgent CreateRag(IServiceProvider services, ResolvedAIEntityRuntimeOptions runtime, Action<IDisposable> own)
     {
-        ResolvedAIEntityRuntimeOptions runtime = context.RuntimeOptions;
         BasicRagAgentOptions configured = services.GetRequiredService<IOptions<BasicRagAgentOptions>>().Value;
-        BasicRagAgentOptions options = new() { KnowledgeBase = configured.KnowledgeBase, GuardProfile = runtime.GuardProfile, Retrieval = Copy(configured.Retrieval) };
-        IChatClient client = context.Own(services.GetRequiredService<IAIChatClientFactory>().Create(runtime));
+        BasicRagAgentOptions options = new() { KnowledgeBase = configured.KnowledgeBase, Retrieval = Copy(configured.Retrieval) };
+        IChatClient client = services.GetRequiredService<IAIChatClientFactory>().Create(runtime);
+        own(client);
         RagInvocationContextAccessor accessor = new();
         IKnowledgeSearch search = services.GetRequiredService<IKnowledgeSearchFactory>().Create(new(options.KnowledgeBase),
             new()
@@ -34,23 +33,23 @@ internal static class GroundedAgentProfiles
         RagContextProvider ragContext = new(search, options.Retrieval, accessor, services.GetRequiredService<ContentGuard>(),
             services.GetRequiredService<GuardProfileResolver>().Resolve(runtime.GuardProfile));
         AIAgent agent = new BasicRagAgent.BasicRagAgent(client, ragContext, accessor, services.GetRequiredService<CitationValidator>(),
-            new ChatClientRagAnswerRepairService(client), services.GetRequiredService<AgentGuardPipeline>(), Options.Create(options),
+            new ChatClientRagAnswerRepairService(client), services.GetRequiredService<AgentGuardPipeline>(), runtime.GuardProfile,
             services.GetRequiredService<IOptions<AgentTelemetryOptions>>()).Agent;
-        if (agent is IDisposable disposable) context.Own(disposable);
+        if (agent is IDisposable disposable) own(disposable);
         return agent;
     }
 
-    internal static AIAgent CreateHelp(IServiceProvider services, AIEntityConstructionContext context)
+    internal static AIAgent CreateHelp(IServiceProvider services, ResolvedAIEntityRuntimeOptions runtime, Action<IDisposable> own)
     {
-        ResolvedAIEntityRuntimeOptions runtime = context.RuntimeOptions;
         HelpAgentOptions configured = services.GetRequiredService<IOptions<HelpAgentOptions>>().Value;
-        HelpAgentOptions options = new() { KnowledgeBase = configured.KnowledgeBase, GuardProfile = runtime.GuardProfile, Retrieval = Copy(configured.Retrieval) };
-        IChatClient client = context.Own(services.GetRequiredService<IAIChatClientFactory>().Create(runtime));
+        HelpAgentOptions options = new() { KnowledgeBase = configured.KnowledgeBase, Retrieval = Copy(configured.Retrieval) };
+        IChatClient client = services.GetRequiredService<IAIChatClientFactory>().Create(runtime);
+        own(client);
         AIAgent agent = new HelpAgentFactory(client, services.GetRequiredService<IKnowledgeSearchFactory>(), services.GetRequiredService<CitationValidator>(),
             new ChatClientRagAnswerRepairService(client), services.GetRequiredService<AgentGuardPipeline>(), services.GetRequiredService<ContentGuard>(),
-            services.GetRequiredService<GuardProfileResolver>(), services.GetRequiredService<HelpAgentDefinition>(), Options.Create(options),
+            services.GetRequiredService<GuardProfileResolver>(), runtime.GuardProfile, services.GetRequiredService<HelpAgentDefinition>(), Options.Create(options),
             services.GetRequiredService<IHelpCapabilityCatalog>(), services.GetRequiredService<IOptions<AgentTelemetryOptions>>()).Create();
-        if (agent is IDisposable disposable) context.Own(disposable);
+        if (agent is IDisposable disposable) own(disposable);
         return agent;
     }
 

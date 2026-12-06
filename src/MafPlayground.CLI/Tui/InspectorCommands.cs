@@ -34,7 +34,7 @@ internal sealed partial class InspectorScreen
     private string? Active() => Pending.IsCompleted ? "No active run." : null;
     private string? HasRun() => _run.Status == "Ready" ? "Run an entity or open a capture." : null;
     private string? Saveable() => Idle() ?? HasRun();
-    private string? ReadyToRun() => Idle() ?? (_entity.CreateAgent is null && _entity.StreamWorkflow is null ? "Archived entity." : null);
+    private string? ReadyToRun() => Idle() ?? (_entity.IsArchived ? "Archived entity." : null);
     private string? Comparable() => Saveable() ?? (_history.Any(c => c.Started != _started || c.Entity != _entity.Id) ? null : "Needs a second capture.");
 
     private void SelectPage(int page)

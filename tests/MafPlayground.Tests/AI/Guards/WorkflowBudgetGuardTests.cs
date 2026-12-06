@@ -1,7 +1,9 @@
 using System.Runtime.CompilerServices;
 using MafPlayground.AI;
 using MafPlayground.AI.Guards;
+using MafPlayground.AI.Runtime.Configuration;
 using MafPlayground.AI.Workflows.Translation;
+using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,7 +17,7 @@ public sealed class WorkflowBudgetGuardTests
         using TranslationChatClient chatClient = new();
         ServiceCollection services = new();
         services.AddSingleton<IChatClientProvider>(new FakeProvider(chatClient));
-        services.AddAIServices(AIModelSelection.Parse("fake:translation"));
+        services.AddTestAIRuntime("fake:translation").AddTranslationWorkflowEntity();
         services.Configure<AIGuardOptions>(options =>
             options.Profiles = new Dictionary<string, GuardProfileOptions>
             {
@@ -32,16 +34,19 @@ public sealed class WorkflowBudgetGuardTests
                     },
                 },
             });
-        services.Configure<TranslationWorkflowOptions>(options =>
-        {
-            options.GuardProfile = "workflow-budget";
-            options.SupportedTargetLanguages = ["es", "fr"];
-        });
+        services.Configure<AIRuntimeOptions>(options =>
+            options.Entities["translation-workflow"] = new() { GuardProfile = "workflow-budget" });
+        services.Configure<TranslationWorkflowOptions>(options => options.SupportedTargetLanguages = ["es", "fr"]);
         using ServiceProvider provider = services.BuildServiceProvider();
 
-        TranslationWorkflowResult result = await provider
-            .GetRequiredService<TranslationWorkflowRunner>()
-            .RunAsync(new TranslationWorkflowRequest("Hello", ["es", "fr"]));
+        TranslationWorkflowResult? result = null;
+        await foreach (WorkflowEvent workflowEvent in provider.GetRequiredService<ITranslationWorkflowSource>()
+                           .RunStreamingAsync(new TranslationWorkflowRequest("Hello", ["es", "fr"]), CancellationToken.None))
+        {
+            result = (workflowEvent as WorkflowOutputEvent)?.As<TranslationWorkflowResult>() ?? result;
+        }
+
+        Assert.NotNull(result);
 
         Assert.Equal(3, chatClient.CallCount);
         Assert.Contains(result.Translations, translation =>

@@ -1,4 +1,3 @@
-using MafPlayground.AI.Agents.BasicRagAgent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -6,19 +5,15 @@ namespace MafPlayground.AI.Agents.HelpAgent;
 
 public static class HelpAgentServiceCollectionExtensions
 {
-    public static IServiceCollection AddHelpAgent(
+    /// <summary>Registers the host-owned identity and instructions used by the repository help agent entity.</summary>
+    public static IServiceCollection AddHelpAgentDefinition(
         this IServiceCollection services,
         HelpAgentDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(definition);
 
-        services.AddSingleton(definition);
-        services.AddHelpAgentOptions();
-        services.TryAddSingleton<CitationValidator>();
-        services.TryAddSingleton<IRagAnswerRepairService, ChatClientRagAnswerRepairService>();
-        services.TryAddSingleton<IHelpAgentFactory, HelpAgentFactory>();
-        services.TryAddSingleton<HelpAgent>();
+        services.TryAddSingleton(definition);
         return services;
     }
 
@@ -40,9 +35,6 @@ public static class HelpAgentServiceCollectionExtensions
             .Validate(
                 options => options.Retrieval.MaximumQueryCharacters > 0,
                 "Help agent retrieval MaximumQueryCharacters must be greater than zero.")
-            .Validate(
-                options => !string.IsNullOrWhiteSpace(options.GuardProfile),
-                "Help agent requires a guard profile.")
             .ValidateOnStart();
         return services;
     }
