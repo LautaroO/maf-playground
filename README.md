@@ -137,7 +137,7 @@ but are lost on restart and are not production persistence.
 - Docker with Compose for PostgreSQL/pgvector and the Aspire Dashboard
 
 Package versions are centralized in [`Directory.Packages.props`](Directory.Packages.props),
-including MAF `1.16.0` and the preview/alpha DevUI hosting packages. Shared
+including MAF `1.29.0` and the preview/alpha DevUI hosting packages. Shared
 nullable, analyzer, target-framework, and warnings-as-errors settings live in
 [`Directory.Build.props`](Directory.Build.props). Installed NuGet APIs remain
 authoritative because MAF and DevUI evolve quickly.

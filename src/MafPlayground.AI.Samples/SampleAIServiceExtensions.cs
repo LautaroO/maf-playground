@@ -8,7 +8,6 @@ using MafPlayground.AI.Runtime.Providers;
 using MafPlayground.AI.Runtime.Sessions;
 using MafPlayground.AI.Runtime.Workflows;
 using MafPlayground.AI.Guards;
-using MafPlayground.AI.Observability;
 using MafPlayground.AI.Tools;
 using Microsoft.Extensions.Options;
 using MafPlayground.AI.Agents.BasicAgent;
@@ -60,8 +59,7 @@ public static class SampleAIServiceExtensions
                     var guards = services.GetRequiredService<WorkflowGuardCoordinator>();
                     var model = new DeferredTranslationModel(() => new ChatClientTranslationModel(
                         context.Own(services.GetRequiredService<IAIChatClientFactory>().Create(context.RuntimeOptions))));
-                    var factory = new TranslationWorkflowFactory(new TranslationService(model, options, guards), options,
-                        services.GetRequiredService<IOptions<AgentTelemetryOptions>>(), guards);
+                    var factory = new TranslationWorkflowFactory(new TranslationService(model, options, guards), options, guards);
                     return new TranslationWorkflowEntity(
                         new TranslationWorkflowSource(factory, context.RuntimeOptions.GuardProfile),
                         services.GetRequiredService<IMafWorkflowRunner>());

@@ -709,7 +709,6 @@ public sealed class TranslationWorkflowTests
         return new TranslationWorkflowFactory(
             service,
             options,
-            Options.Create(new AgentTelemetryOptions()),
             guards);
     }
 

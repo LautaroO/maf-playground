@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using MafPlayground.AI.Guards;
-using MafPlayground.AI.Observability;
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.Options;
 
@@ -9,11 +8,9 @@ namespace MafPlayground.AI.Workflows.Translation;
 public sealed class TranslationWorkflowFactory(
     TranslationService translationService,
     IOptions<TranslationWorkflowOptions> options,
-    IOptions<AgentTelemetryOptions> telemetryOptions,
     WorkflowGuardCoordinator guards)
 {
     private readonly TranslationWorkflowOptions _options = options.Value;
-    private readonly AgentTelemetryOptions _telemetryOptions = telemetryOptions.Value;
 
     /// <summary>Builds the typed workflow guarded by the given profile, usually the entity's resolved guard profile.</summary>
     public Workflow Create(string guardProfile) => Create(guardProfile, includeInspectionEvents: false);
@@ -80,8 +77,7 @@ public sealed class TranslationWorkflowFactory(
             .WithDescription(
                 "Translates text into multiple target languages in parallel, " +
                 "validates each translation, and retries invalid results with validator feedback.")
-            .WithOpenTelemetry(telemetry =>
-                telemetry.EnableSensitiveData = _telemetryOptions.EnableSensitiveData)
+            .WithOpenTelemetry()
             .AddFanOutEdge<GuardedTranslationRequest>(
                 input,
                 translators,

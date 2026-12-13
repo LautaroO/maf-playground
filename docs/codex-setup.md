@@ -56,5 +56,5 @@ the matching implementation skill such as `maf-agents`, `maf-tools`, or
 `maf-workflows`. Use `maf-review` for reviews and `maf-adoption` for guidance updates.
 
 Repository rules remain authoritative. Inspect `Directory.Packages.props` before
-relying on plugin examples: this application uses MAF 1.16.0, independently of
+relying on plugin examples: this application uses MAF 1.29.0, independently of
 the plugin version. Do not upgrade packages just to match plugin documentation.

@@ -398,7 +398,7 @@ A task may require more than one skill. Load only the relevant skills and refere
 - Solution and runtime boundaries: [`README.md`](README.md) and the README files
   under `src/`; project membership is defined by `MafPlayground.slnx`.
 - Framework and package versions: `global.json`, `Directory.Build.props`, and
-  `Directory.Packages.props`. This repository uses MAF 1.16.0; plugin capability
+  `Directory.Packages.props`. This repository uses MAF 1.29.0; plugin capability
   documentation may describe newer versions and does not authorize an upgrade.
 - Setup and local operation: [`docs/repository-help/manual.md`](docs/repository-help/manual.md)
   and [`docs/repository-help/cli-reference.md`](docs/repository-help/cli-reference.md).

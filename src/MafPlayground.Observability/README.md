@@ -100,7 +100,9 @@ inferred from chat token usage.
 
 Sensitive prompt, response, tool argument, and tool result capture is disabled by
 default. Enable it only in a secured development environment with an appropriate
-retention policy. Pricing configuration belongs to provider adapters; this
+retention policy. `AgentFramework:EnableSensitiveData` applies to agent
+telemetry only; MAF workflow spans no longer emit payload attributes, so
+workflows have no equivalent switch. Pricing configuration belongs to provider adapters; this
 project contains no provider SDK or provider-specific configuration schema.
 
 DevUI response-linked tracing is implemented in the CLI because it is a local
