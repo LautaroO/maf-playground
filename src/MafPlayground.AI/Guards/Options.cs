@@ -33,7 +33,7 @@ public sealed class ContentGuardOptions
 
     public GuardAction OutputAction { get; set; } = GuardAction.Redact;
 
-    public GuardAction ToolArgumentsAction { get; set; } = GuardAction.Block;
+    public GuardAction ToolArgumentsAction { get; set; } = GuardAction.Redact;
 
     public GuardAction ToolResultsAction { get; set; } = GuardAction.Redact;
 

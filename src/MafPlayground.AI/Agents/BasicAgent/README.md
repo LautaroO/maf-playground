@@ -201,7 +201,8 @@ shared runtime concerns belong to `MafPlayground.AI.Runtime`. Consult the
 CLI and DevUI are local development surfaces. The HTTP sample refuses to start
 outside Development because its header authentication is not production
 authentication. In-memory sessions expire and disappear on restart. The sample
-PII inspector uses regexes and is not a complete data-protection policy.
+PII inspector uses validated patterns and is not a complete data-protection
+policy; see its [limitations](../../Guards/README.md#known-limitations).
 
 Trusted-context instructions and exact-value instructions guide the model; they
 do not provide deterministic enforcement of every final answer. Evaluate the

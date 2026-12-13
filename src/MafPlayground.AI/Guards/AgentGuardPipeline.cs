@@ -63,8 +63,10 @@ public sealed class AgentGuardPipeline(
                         cancellationToken).ConfigureAwait(false);
                 }
                 else if (value is not null &&
-                    execution.Profile.Content.ToolArgumentsAction == GuardAction.Block)
+                    execution.Profile.Content.ToolArgumentsAction != GuardAction.Allow)
                 {
+                    // A typed argument cannot be rewritten without breaking its contract, so
+                    // protected data inside it is rejected even when the policy is Redact.
                     string json = JsonSerializer.Serialize(value, value.GetType());
                     _ = await contentGuard.ApplyAsync(
                         json,

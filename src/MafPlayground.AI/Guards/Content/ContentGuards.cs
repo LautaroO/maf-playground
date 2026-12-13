@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using MafPlayground.AI.Observability;
 
 namespace MafPlayground.AI.Guards.Content;
@@ -25,51 +24,6 @@ public interface IContentInspector
         string content,
         ContentOrigin origin,
         CancellationToken cancellationToken = default);
-}
-
-public sealed partial class RegexPiiContentInspector : IContentInspector
-{
-    public ValueTask<ContentInspectionResult> InspectAsync(
-        string content,
-        ContentOrigin origin,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(content);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        List<ContentFinding> findings = [];
-        AddFindings(findings, EmailRegex().Matches(content), "EMAIL");
-        AddFindings(findings, PhoneRegex().Matches(content), "PHONE");
-        AddFindings(findings, CreditCardRegex().Matches(content), "PAYMENT_CARD");
-        return ValueTask.FromResult(new ContentInspectionResult(
-            findings.OrderBy(finding => finding.Start).ToArray()));
-    }
-
-    private static void AddFindings(
-        ICollection<ContentFinding> findings,
-        MatchCollection matches,
-        string category)
-    {
-        foreach (Match match in matches)
-        {
-            findings.Add(new ContentFinding(category, match.Index, match.Length));
-        }
-    }
-
-    [GeneratedRegex(
-        @"(?<![\w.+-])[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}(?![\w-])",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex EmailRegex();
-
-    [GeneratedRegex(
-        @"(?<!\d)(?:\+?\d{1,3}[ .-]?)?(?:\(?\d{2,4}\)?[ .-]?)?\d{3,4}[ .-]\d{4}(?!\d)",
-        RegexOptions.CultureInvariant)]
-    private static partial Regex PhoneRegex();
-
-    [GeneratedRegex(
-        @"(?<!\d)(?:\d[ -]?){13,19}(?!\d)",
-        RegexOptions.CultureInvariant)]
-    private static partial Regex CreditCardRegex();
 }
 
 public sealed class ContentGuard(IContentInspector inspector)
@@ -110,7 +64,9 @@ public sealed class ContentGuard(IContentInspector inspector)
         Dictionary<string, int> categoryCounts = new(StringComparer.Ordinal);
         List<ContentFinding> nonOverlapping = [];
         int nextAvailableIndex = 0;
-        foreach (ContentFinding finding in findings.OrderBy(finding => finding.Start))
+        foreach (ContentFinding finding in findings
+            .OrderBy(finding => finding.Start)
+            .ThenByDescending(finding => finding.Length))
         {
             if (finding.Start < nextAvailableIndex)
             {

@@ -481,8 +481,10 @@ machine-specific trust settings in user configuration, outside this repository.
 - Metadata filtering is exact-match and document-scoped. It is an example scope,
   not a complete tenant/ACL authorization model.
 - The CLI and DevUI are local development tools, not secured production hosts.
-- The included regex PII detector is a deterministic sample boundary. Replace
-  `IContentInspector` with a production detector when broader entity coverage or
-  jurisdiction-specific policy is required.
+- The included regex PII detector covers emails, phones, payment cards, and
+  Argentine DNI, CUIT/CUIL, and CBU/CVU. It does not detect names, addresses, or
+  obfuscated values, and RAG ingestion stores documents unredacted. See the
+  [guard limitations](src/MafPlayground.AI/Guards/README.md#known-limitations);
+  replace `IContentInspector` when broader coverage is required.
 - The Aspire Dashboard stores telemetry in memory and local anonymous access is
   enabled by default for convenience.
