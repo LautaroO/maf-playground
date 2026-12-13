@@ -41,6 +41,15 @@ Prefer fakes at provider-neutral boundaries such as `IChatClient`,
 `ITranslationModel`, `IKnowledgeSearch`, `IEmbeddingGenerator`, and
 `IKnowledgeStore`. Do not make core tests depend on provider SDK response types.
 
+## Test data
+
+Files the tests read are linked into `TestData/` in the output folder through
+`MafPlayground.Tests.csproj` and resolved from `AppContext.BaseDirectory`. Host
+settings are linked under a host-specific name (for example
+`TestData/cli.appsettings.json`) because both referenced hosts copy their own
+`appsettings.json` to the output root, and which copy wins there depends on
+incremental build order. Never read host settings from the output root.
+
 ## Run
 
 ```bash

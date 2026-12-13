@@ -4,15 +4,22 @@ namespace MafPlayground.Tests;
 
 public sealed class AppSettingsTests
 {
+    // The CLI and ASP.NET Core hosts both copy appsettings.json to this project's
+    // output root, so read the CLI file from its distinctly named linked copy.
+    internal static readonly string CliAppSettingsPath = Path.Combine(
+        AppContext.BaseDirectory,
+        "TestData",
+        "cli.appsettings.json");
+
+    internal static IConfigurationRoot LoadCliAppSettings() =>
+        new ConfigurationBuilder()
+            .AddJsonFile(CliAppSettingsPath, optional: false)
+            .Build();
+
     [Fact]
     public void CliAppSettings_ContainsOllamaCostSample()
     {
-        string appSettingsPath = Path.Combine(
-            Path.GetDirectoryName(typeof(MafPlayground.CLI.Parser).Assembly.Location)!,
-            "appsettings.json");
-        IConfiguration configuration = new ConfigurationBuilder()
-            .AddJsonFile(appSettingsPath, optional: false)
-            .Build();
+        IConfiguration configuration = LoadCliAppSettings();
 
         Assert.True(configuration.GetValue<bool>("Observability:Cost:Enabled"));
         Assert.Equal("USD", configuration["AI:Providers:Ollama:Pricing:Currency"]);
@@ -29,12 +36,7 @@ public sealed class AppSettingsTests
     [Fact]
     public void CliAppSettings_ContainsTranslationWorkflowDefaults()
     {
-        string appSettingsPath = Path.Combine(
-            Path.GetDirectoryName(typeof(MafPlayground.CLI.Parser).Assembly.Location)!,
-            "appsettings.json");
-        IConfiguration configuration = new ConfigurationBuilder()
-            .AddJsonFile(appSettingsPath, optional: false)
-            .Build();
+        IConfiguration configuration = LoadCliAppSettings();
 
         Assert.Equal(8, configuration.GetValue<int>(
             "AI:Workflows:Translation:MaxTargetLanguages"));
@@ -52,12 +54,7 @@ public sealed class AppSettingsTests
     [Fact]
     public void CliAppSettings_ContainsReusableGuardProfileAndEntityAssignments()
     {
-        string appSettingsPath = Path.Combine(
-            Path.GetDirectoryName(typeof(MafPlayground.CLI.Parser).Assembly.Location)!,
-            "appsettings.json");
-        IConfiguration configuration = new ConfigurationBuilder()
-            .AddJsonFile(appSettingsPath, optional: false)
-            .Build();
+        IConfiguration configuration = LoadCliAppSettings();
 
         Assert.True(configuration.GetValue<bool>(
             "AI:Guards:Profiles:Default:Content:Enabled"));
@@ -72,12 +69,7 @@ public sealed class AppSettingsTests
     [Fact]
     public void CliAppSettings_ConfiguresRepositoryHelpKnowledgeBaseAndSearchPolicy()
     {
-        string appSettingsPath = Path.Combine(
-            Path.GetDirectoryName(typeof(MafPlayground.CLI.Parser).Assembly.Location)!,
-            "appsettings.json");
-        IConfiguration configuration = new ConfigurationBuilder()
-            .AddJsonFile(appSettingsPath, optional: false)
-            .Build();
+        IConfiguration configuration = LoadCliAppSettings();
 
         Assert.Equal(
             "RepositoryHelp",
@@ -106,12 +98,7 @@ public sealed class AppSettingsTests
     [Fact]
     public void CliAppSettings_ConfiguresBasicRagKnowledgeBaseAndSearchPolicy()
     {
-        string appSettingsPath = Path.Combine(
-            Path.GetDirectoryName(typeof(MafPlayground.CLI.Parser).Assembly.Location)!,
-            "appsettings.json");
-        IConfiguration configuration = new ConfigurationBuilder()
-            .AddJsonFile(appSettingsPath, optional: false)
-            .Build();
+        IConfiguration configuration = LoadCliAppSettings();
 
         Assert.Equal("Help", configuration["AI:Agents:BasicRag:KnowledgeBase"]);
         Assert.Equal(5, configuration.GetValue<int>(

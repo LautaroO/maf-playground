@@ -13,7 +13,7 @@ public sealed class ServeCommandTests
     [InlineData(true)]
     public void Retrieval_composition_requires_explicit_studio_opt_in(bool enabled)
     {
-        var config = new ConfigurationBuilder().AddJsonFile(Path.Combine(Path.GetDirectoryName(typeof(ServeCommand).Assembly.Location)!, "appsettings.json")).AddInMemoryCollection(new Dictionary<string, string?> { ["Studio:EnableRetrieval"] = enabled.ToString() }).Build();
+        var config = new ConfigurationBuilder().AddJsonFile(AppSettingsTests.CliAppSettingsPath).AddInMemoryCollection(new Dictionary<string, string?> { ["Studio:EnableRetrieval"] = enabled.ToString() }).Build();
         var services = new ServiceCollection();
         ServeCommand.AddOptionalRetrieval(services, config);
         Assert.Equal(enabled, services.Any(service => service.ServiceType == typeof(IKnowledgeSearchFactory)));

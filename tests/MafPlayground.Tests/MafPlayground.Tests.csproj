@@ -31,6 +31,8 @@
   <ItemGroup>
     <None Include="../../documents/help.pdf" Link="TestData/help.pdf" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../docs/repository-help/cli-reference.md" Link="TestData/repository-help-cli-reference.md" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Referenced hosts each copy an appsettings.json to the output root; read host settings from this unambiguous copy. -->
+    <None Include="../../src/MafPlayground.CLI/appsettings.json" Link="TestData/cli.appsettings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
